@@ -63,11 +63,13 @@ void onDataRecv(const esp_now_recv_info_t *info, const uint8_t *data, int len) {
 }
 
 void setup() {
+  setCpuFrequencyMhz(80); // 80MHz 跑 16kHz 音频绰绰有余，大幅降温降功耗！
   rgbLedWrite(RGB_PIN, 0, 0, 20); // 启动淡蓝灯
 
   // 1) 初始化 2.4G ESP-NOW (固定信道 6，免配对即开即连)
   WiFi.mode(WIFI_STA);
   WiFi.disconnect();
+  WiFi.setTxPower(WIFI_POWER_8_5dBm); // 桌面近距离降功率，告别烫手！
   esp_wifi_set_promiscuous(true);
   esp_wifi_set_channel(WIFI_CH, WIFI_SECOND_CHAN_NONE);
   esp_wifi_set_promiscuous(false);
@@ -114,6 +116,8 @@ void loop() {
     }
 
     uac.write(usbChunk, sizeof(usbChunk));
+  } else {
+    vTaskDelay(1); // 让出 CPU 进入轻休眠，避免 100% 死循环空转发热
   }
 
   // 每 200ms 更新一次板载 RGB 状态灯

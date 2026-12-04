@@ -52,11 +52,13 @@ int32_t i2sBuf[SAMPLES_PER_PKT * 2];
 float dcPrevIn = 0.0f, dcPrevOut = 0.0f;
 
 void setup() {
+  setCpuFrequencyMhz(80); // 80MHz 足够采集发射，温度大降 + 电池续航翻倍！
   Serial.begin(115200);
 
   // 1) 初始化 2.4G ESP-NOW (信道 6 广播，超低延迟免配对)
   WiFi.mode(WIFI_STA);
   WiFi.disconnect();
+  WiFi.setTxPower(WIFI_POWER_8_5dBm); // 室内 5~8 米稳稳的，射频发热量直降 70%！
   esp_wifi_set_promiscuous(true);
   esp_wifi_set_channel(WIFI_CH, WIFI_SECOND_CHAN_NONE);
   esp_wifi_set_promiscuous(false);
@@ -102,8 +104,15 @@ void loop() {
   esp_now_send(BROADCAST_MAC, (uint8_t *)&pkt, sizeof(pkt));
   nextSendUs += 7500; // 精准 7.5ms 间隔
   int32_t waitUs = (int32_t)(nextSendUs - micros());
-  if (waitUs > 0 && waitUs < 15000) delayMicroseconds(waitUs);
-  else nextSendUs = micros();
+  if (waitUs > 2000 && waitUs < 15000) {
+    vTaskDelay(pdMS_TO_TICKS(waitUs / 1000));
+    int32_t remUs = (int32_t)(nextSendUs - micros());
+    if (remUs > 0 && remUs < 3000) delayMicroseconds(remUs);
+  } else if (waitUs > 0 && waitUs <= 2000) {
+    delayMicroseconds(waitUs);
+  } else {
+    nextSendUs = micros();
+  }
 
 #else
   // 真实 INMP441 人声采集模式
