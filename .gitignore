@@ -1,0 +1,17 @@
+# Build artifacts & local IDE caches
+build/
+*.bin
+*.elf
+*.map
+.vscode/
+
+# Personal copyrighted audio/media files (keep local only)
+*.mp3
+*.wav
+*.ncm
+*.m4a
+*.flac
+
+# OS junk
+.DS_Store
+Thumbs.db
