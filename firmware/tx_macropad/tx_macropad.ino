@@ -25,7 +25,7 @@
 #include <driver/gpio.h>
 #include "ota_config.h"
 
-const char*    FW_VER       = "v1.2.5";
+const char*    FW_VER       = "v1.2.6";
 const uint8_t  WIFI_CH      = 6;
 const uint16_t PAD_MAGIC    = 0xB66B;
 const uint16_t STATUS_MAGIC = 0xC77C;
@@ -46,7 +46,7 @@ const char* MODE_LABELS[3] = {"SCROLL", "BRIGHT", "ACTION"};
 
 static constexpr int      GESTURE_STEPS = 10;
 static constexpr uint32_t OLED_SLEEP_MS = 60000UL;
-static constexpr uint32_t DEEP_IDLE_MS  = 300000UL;
+static constexpr uint32_t DEEP_IDLE_MS  = 900000UL;
 
 #pragma pack(push, 1)
 struct PadPacket {
@@ -171,6 +171,77 @@ void fbCenter(int y, const char* s, int sc = 1) {
   int w = (int)strlen(s) * 6 * sc - sc;
   fbText((128 - w) / 2, y, s, sc, true);
 }
+void fbCenterInv(int y, const char* s, int sc = 1) {
+  int w = (int)strlen(s) * 6 * sc - sc;
+  fbText((128 - w) / 2, y, s, sc, false);
+}
+void fbRoundFill(int x, int y, int w, int h, bool on = true) {
+  if (w < 3 || h < 3) { fbFill(x, y, w, h, on); return; }
+  fbFill(x + 1, y, w - 2, h, on);
+  fbFill(x, y + 1, w, h - 2, on);
+}
+void fbRoundBox(int x, int y, int w, int h) {
+  fbFill(x + 1, y, w - 2, 1, true);
+  fbFill(x + 1, y + h - 1, w - 2, 1, true);
+  fbFill(x, y + 1, 1, h - 2, true);
+  fbFill(x + w - 1, y + 1, 1, h - 2, true);
+}
+
+// 16x16 极简像素图标 (MSB-first, 每行 2 字节)
+static const uint16_t ICO_SUN[16] = {
+  0x0180,0x0180,0x2184,0x1008,0x03C0,0x07E0,0x0FF0,0xCFE3,
+  0xCFE3,0x0FF0,0x07E0,0x03C0,0x1008,0x2184,0x0180,0x0180
+};
+static const uint16_t ICO_SCROLL[16] = {
+  0x07E0,0x1818,0x2004,0x2184,0x4182,0x4182,0x4182,0x4002,
+  0x4002,0x4002,0x4002,0x4002,0x2004,0x2004,0x1818,0x07E0
+};
+static const uint16_t ICO_LOCK[16] = {
+  0x03C0,0x0C30,0x1008,0x1008,0x1008,0x1008,0x3FFC,0x7FFE,
+  0x7FFE,0x7E7E,0x7E7E,0x7FFE,0x7E7E,0x7FFE,0x3FFC,0x0000
+};
+static const uint16_t ICO_PWR[16] = {
+  0x0180,0x0180,0x0990,0x1998,0x318C,0x6186,0x6186,0xC183,
+  0xC003,0xC003,0x6006,0x6006,0x300C,0x1818,0x0FF0,0x03C0
+};
+static const uint16_t ICO_WIFI[16] = {
+  0x0000,0x07E0,0x3FF8,0x781E,0xE007,0x07E0,0x1FF8,0x381C,
+  0x03C0,0x0FF0,0x0C30,0x0000,0x0180,0x03C0,0x0180,0x0000
+};
+void fbIcon16(int x, int y, const uint16_t bmp[16], bool on = true) {
+  for (int r = 0; r < 16; r++) {
+    uint16_t row = bmp[r];
+    for (int c = 0; c < 16; c++) {
+      if (row & (0x8000 >> c)) fbPx(x + c, y + r, on);
+    }
+  }
+}
+
+// 12x18 博朗风格粗体几何大数字 (用于亮度百分比主视觉，告别 5x7 锯齿)
+static const uint8_t BIG_SEG[10] = {
+  0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F
+};
+void fbBigDigit(int x, int y, int d) {
+  if (d < 0 || d > 9) return;
+  uint8_t s = BIG_SEG[d];
+  if (s & 0x01) fbFill(x + 2, y,      8, 2, true); // top
+  if (s & 0x02) fbFill(x + 10,y + 1,  2, 7, true); // tr
+  if (s & 0x04) fbFill(x + 10,y + 10, 2, 7, true); // br
+  if (s & 0x08) fbFill(x + 2, y + 16, 8, 2, true); // bot
+  if (s & 0x10) fbFill(x,     y + 10, 2, 7, true); // bl
+  if (s & 0x20) fbFill(x,     y + 1,  2, 7, true); // tl
+  if (s & 0x40) fbFill(x + 2, y + 8,  8, 2, true); // mid
+}
+void fbBigPct(int x, int y, int val) {
+  char buf[8];
+  snprintf(buf, sizeof(buf), "%d", constrain(val, 0, 100));
+  int cx = x;
+  for (int i = 0; buf[i]; i++) { fbBigDigit(cx, y, buf[i] - '0'); cx += 15; }
+  // 精致 % 符号
+  fbBox(cx + 1, y + 2, 4, 4);
+  fbBox(cx + 6, y + 12, 4, 4);
+  for (int i = 0; i < 10; i++) fbPx(cx + 9 - i, y + 4 + i, true);
+}
 
 // -------------------- 状态与遥测 --------------------
 uint8_t  knobMode      = 0;
@@ -183,23 +254,33 @@ int      gestureAcc    = 0;
 uint32_t gestureLastMs = 0;
 bool     keyDown[8]    = {false};
 uint32_t keyDebMs[8]   = {0};
-String   lastAction    = "READY";
+String   lastAction    = "";
+String   toastSub      = "";
+uint32_t toastUntilMs  = 0;
+int8_t   scrollDir     = 0;
+uint32_t scrollDirMs   = 0;
+int      holdSetupPct  = 0;
 uint32_t lastActMs     = 0;
 bool     uiDirty       = true;
 bool     briSavePend   = false;
 uint32_t briLastAdjMs  = 0;
 
+void showToast(const String& mainTxt, const String& subTxt = "", uint32_t durMs = 1300) {
+  lastAction   = mainTxt;
+  toastSub     = subTxt;
+  toastUntilMs = millis() + durMs;
+  uiDirty      = true;
+}
+
 void renderOtaProgress(const char* title, int pct) {
   if (!oledFound) return;
   if (oledSleeping) { oledSleeping = false; oledCmd(0xAF); }
   fbClear();
-  fbCenter(10, title, 1);
-  char b[16];
-  snprintf(b, sizeof(b), "%d%%", pct);
-  fbCenter(24, b, 2);
-  fbBox(14, 46, 100, 10);
-  int fw = (96 * constrain(pct, 0, 100)) / 100;
-  if (fw > 0) fbFill(16, 48, fw, 6, true);
+  fbCenter(8, title, 1);
+  fbBigPct(pct >= 100 ? 34 : (pct >= 10 ? 42 : 50), 21, pct);
+  fbRoundBox(10, 46, 108, 10);
+  int fw = (102 * constrain(pct, 0, 100)) / 100;
+  if (fw > 0) fbFill(13, 49, fw, 4, true);
   oledFlush();
 }
 
@@ -209,61 +290,92 @@ void renderOled() {
   fbClear();
 
   if (setupMode) {
-    fbText(2, 2, "SETUP / OTA", 1);
-    fbText(92, 2, FW_VER, 1);
-    fbFill(0, 12, 128, 1, true);
+    fbIcon16(4, 0, ICO_WIFI);
+    fbText(24, 4, "SETUP", 1);
+    fbText(92, 4, FW_VER, 1);
+    fbFill(0, 18, 128, 1, true);
     if (WiFi.status() == WL_CONNECTED) {
-      fbCenter(18, "VIBEPAD.LOCAL", 1);
-      fbCenter(32, WiFi.localIP().toString().c_str(), 1);
+      fbCenter(25, WiFi.localIP().toString().c_str(), 1);
+      fbCenter(38, "VIBEPAD.LOCAL", 1);
     } else {
-      fbCenter(18, "AP: VIBEPAD-SETUP", 1);
-      fbCenter(32, "192.168.4.1", 1);
+      fbCenter(25, "AP: VIBEPAD-SETUP", 1);
+      fbCenter(38, "192.168.4.1", 1);
     }
-    fbCenter(50, "HOLD KNOB TO EXIT", 1);
+    fbCenter(54, "HOLD KNOB TO EXIT", 1);
     oledFlush();
     return;
   }
 
-  fbFill(0, 0, 24, 11, true);
+  // 1) 极简顶部状态栏 (圆角反白 OS 胶囊 + 麦状态 + 右上 3 格模式指示)
+  fbRoundFill(0, 0, 24, 11, true);
   fbText(3, 2, osLayer ? "MAC" : "WIN", 1, false);
   if (micLive) {
-    fbBox(28, 0, 24, 11);
-    fbText(31, 2, "MIC", 1, true);
+    fbRoundBox(28, 0, 26, 11);
+    fbText(32, 2, "MIC", 1, true);
   }
-  char mBuf[16];
-  snprintf(mBuf, sizeof(mBuf), "[%s]", MODE_LABELS[knobMode]);
-  fbText(127 - (int)strlen(mBuf) * 6, 2, mBuf, 1);
-  fbFill(0, 12, 128, 1, true);
+  for (int m = 0; m < 3; m++) {
+    int mx = 86 + m * 14;
+    if (m == knobMode) fbRoundFill(mx, 2, 11, 7, true);
+    else               fbFill(mx + 2, 5, 7, 1, true);
+  }
 
+  // 2) 长按进无线后台实时进度条 (不再卡死提示)
+  if (holdSetupPct > 0) {
+    fbCenter(20, "SETUP MODE", 1);
+    fbRoundBox(12, 36, 104, 12);
+    int fw = (98 * constrain(holdSetupPct, 0, 100)) / 100;
+    if (fw > 0) fbFill(15, 39, fw, 6, true);
+    fbCenter(54, "KEEP HOLDING...", 1);
+    oledFlush();
+    return;
+  }
+
+  // 3) 按键 / 切换瞬态反白大卡片 (1.3s 后自动退回当前模式主视觉)
+  if (toastUntilMs > 0 && (int32_t)(toastUntilMs - millis()) > 0 && !lastAction.isEmpty()) {
+    fbRoundFill(6, 18, 116, 28, true);
+    int sc = (lastAction.length() <= 8) ? 2 : 1;
+    fbCenterInv(sc == 2 ? 25 : 29, lastAction.c_str(), sc);
+    if (!toastSub.isEmpty()) fbCenter(52, toastSub.c_str(), 1);
+    oledFlush();
+    return;
+  }
+
+  // 4) 三档专属主视觉仪表盘
   if (knobMode == 1) {
-    char b[20];
-    snprintf(b, sizeof(b), "BRI %d%%", brightPct);
-    fbCenter(16, b, 2);
-    fbBox(14, 34, 100, 9);
-    int fw = (96 * constrain(brightPct, 0, 100)) / 100;
-    if (fw > 0) fbFill(16, 36, fw, 5, true);
-  } else if (knobMode == 2 && gestureAcc != 0) {
-    fbCenter(18, gestureAcc < 0 ? "<< LOCK PC" : "WOL WAKE >>", 1);
-    fbBox(14, 30, 100, 10);
-    int pct = min(100, (abs(gestureAcc) * 100) / GESTURE_STEPS);
-    int fw = (96 * pct) / 100;
-    if (gestureAcc < 0) fbFill(112 - fw, 32, fw, 6, true);
-    else                fbFill(16, 32, fw, 6, true);
+    // BRIGHT: 太阳像素图标 + 12x18 博朗大数字 + 10 格分段刻度仪表条
+    fbIcon16(12, 20, ICO_SUN);
+    int bx = (brightPct >= 100) ? 40 : (brightPct >= 10 ? 48 : 56);
+    fbBigPct(bx, 19, brightPct);
+    int segs = (brightPct + 5) / 10;
+    for (int s = 0; s < 10; s++) {
+      int sx = 9 + s * 11;
+      if (s < segs) fbRoundFill(sx, 48, 8, 10, true);
+      else          fbRoundBox(sx, 50, 8, 6);
+    }
+  } else if (knobMode == 2) {
+    // ACTION: 左锁头 + 右 WOL 电源 + 底部双向充能条
+    fbIcon16(14, 17, ICO_LOCK);
+    fbText(10, 36, "LOCK", 1);
+    fbIcon16(98, 17, ICO_PWR);
+    fbText(97, 36, "WOL", 1);
+    fbRoundBox(8, 49, 112, 10);
+    fbFill(63, 49, 2, 10, true);
+    if (gestureAcc != 0) {
+      int half = (52 * min(abs(gestureAcc), GESTURE_STEPS)) / GESTURE_STEPS;
+      if (gestureAcc < 0) fbFill(63 - half, 51, half, 6, true);
+      else                fbFill(65, 51, half, 6, true);
+    }
   } else {
-    int sc = (lastAction.length() <= 9) ? 2 : 1;
-    fbCenter(sc == 2 ? 22 : 26, lastAction.c_str(), sc);
-  }
-
-  for (int i = 0; i < 8; i++) {
-    int bx = 2 + i * 16;
-    if (keyDown[i]) {
-      fbFill(bx, 48, 13, 13, true);
-      fbChar(bx + 4, 51, '1' + i, 1, false);
+    // SCROLL: 滚轮鼠标图标 + 大号 SCROLL + 拧动方向箭头反馈
+    fbIcon16(12, 24, ICO_SCROLL);
+    fbText(36, 25, "SCROLL", 2);
+    if (scrollDir != 0 && (millis() - scrollDirMs < 450)) {
+      fbCenter(52, scrollDir > 0 ? "VVV  DOWN  VVV" : "^^^   UP   ^^^", 1);
     } else {
-      fbBox(bx, 48, 13, 13);
-      fbChar(bx + 4, 51, '1' + i, 1, true);
+      fbCenter(52, "PRESS KNOB: MODE", 1);
     }
   }
+
   oledFlush();
 }
 
@@ -319,11 +431,11 @@ bool parseMac(const String& s, uint8_t mac[6]) {
 void triggerWolWake() {
   uint8_t mac[6];
   if (wifiSsid.isEmpty() || !parseMac(wolMacStr, mac)) {
-    lastAction = "SET WOL!";
+    showToast("SET WOL", "OPEN SETUP", 1600);
     renderOled();
     return;
   }
-  lastAction = "WOL SEND..";
+  showToast("WOL SEND", "CONNECTING", 6000);
   renderOled();
 
   esp_now_deinit();
@@ -343,9 +455,9 @@ void triggerWolWake() {
       udp.endPacket();
       delay(40);
     }
-    lastAction = "WOL SENT!";
+    showToast("WOL SENT", "MAGIC PACKET", 1600);
   } else {
-    lastAction = "WIFI ERR";
+    showToast("WIFI ERR", "CHECK SETUP", 1800);
   }
 
   initEspNow();
@@ -369,6 +481,9 @@ void enterLowPowerSleep() {
   gpio_wakeup_disable((gpio_num_t)PIN_ENC_A);
   gpio_wakeup_disable((gpio_num_t)PIN_ENC_B);
   for (int i = 0; i < 8; i++) gpio_wakeup_disable((gpio_num_t)KEY_PINS[i]);
+  esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
+  gpio_set_intr_type((gpio_num_t)PIN_ENC_SW, GPIO_INTR_DISABLE);
+  for (int i = 0; i < 8; i++) gpio_set_intr_type((gpio_num_t)KEY_PINS[i], GPIO_INTR_DISABLE);
 
   pinMode(PIN_ENC_A,  INPUT_PULLUP);
   pinMode(PIN_ENC_B,  INPUT_PULLUP);
@@ -395,6 +510,7 @@ String escJsonStr(const String& s) {
 void enterSetupMode() {
   setupMode = true;
   setupWaitRel = true;
+  holdSetupPct = 0;
   esp_now_deinit();
   setCpuFrequencyMhz(160);
   rgbLedWrite(PIN_RGB, 0, 12, 24);
@@ -404,7 +520,11 @@ void enterSetupMode() {
     WiFi.mode(WIFI_STA);
     WiFi.setTxPower(WIFI_POWER_11dBm);
     WiFi.begin(wifiSsid.c_str(), wifiPass.c_str());
-    for (int i = 0; i < 24 && WiFi.status() != WL_CONNECTED; i++) delay(500);
+    // 立刻刷新 OLED 提示连接进度，不再卡在旧提示上
+    for (int i = 0; i < 54 && WiFi.status() != WL_CONNECTED; i++) {
+      if (i % 3 == 0) renderOtaProgress("WIFI CONNECTING", min(95, (i * 100) / 54));
+      delay(150);
+    }
     ok = (WiFi.status() == WL_CONNECTED);
   }
   if (ok) MDNS.begin("vibepad");
@@ -904,7 +1024,7 @@ void loop() {
       if (gestureAcc <= -GESTURE_STEPS) {
         gestureAcc = 0;
         sendPadEvent(6, 0);
-        lastAction = osLayer ? "LOCK MAC!" : "LOCK WIN!";
+        showToast(osLayer ? "LOCK MAC" : "LOCK WIN", "ACTION LEFT", 1400);
       } else if (gestureAcc >= GESTURE_STEPS) {
         gestureAcc = 0;
         sendPadEvent(7, 0);
@@ -912,13 +1032,26 @@ void loop() {
       }
     } else {
       sendPadEvent(cw ? 3 : 4, 0);
-      if (knobMode == 0) lastAction = cw ? "SCR DOWN" : "SCR UP";
-      else {
+      if (knobMode == 0) {
+        scrollDir = cw ? 1 : -1;
+        scrollDirMs = now;
+        toastUntilMs = 0;
+      } else {
         brightPct = constrain(brightPct + (cw ? 5 : -5), 0, 100);
         briSavePend = true;
         briLastAdjMs = now;
+        toastUntilMs = 0;
       }
     }
+    uiDirty = true;
+  }
+
+  if (scrollDir != 0 && (now - scrollDirMs > 460)) {
+    scrollDir = 0;
+    uiDirty = true;
+  }
+  if (toastUntilMs > 0 && (int32_t)(now - toastUntilMs) >= 0) {
+    toastUntilMs = 0;
     uiDirty = true;
   }
 
@@ -939,7 +1072,9 @@ void loop() {
     if (swStable == LOW) {
       swDownMs = now;
       swLongFired = false;
+      holdSetupPct = 0;
     } else {
+      if (holdSetupPct > 0) { holdSetupPct = 0; uiDirty = true; }
       if (!swLongFired && (now - swDownMs > 25)) {
         if (clickPend && (now - clickUpMs <= 280)) {
           clickPend = false;
@@ -947,9 +1082,8 @@ void loop() {
           prefs.putUChar("os", osLayer);
           gestureAcc = 0;
           sendPadEvent(8, 0);
-          lastAction = osLayer ? "OS: MAC" : "OS: WIN";
+          showToast(osLayer ? "MACOS" : "WINDOWS", "OS LAYER", 1300);
           lastActMs = now;
-          uiDirty = true;
         } else {
           clickPend = true;
           clickUpMs = now;
@@ -959,13 +1093,18 @@ void loop() {
   }
   if (swStable == LOW && !swLongFired) {
     uint32_t held = now - swDownMs;
-    if (held >= 2000) {
+    if (held >= 1500) {
       swLongFired = true;
       clickPend = false;
+      holdSetupPct = 0;
       enterSetupMode();
       return;
-    } else if (held >= 500) {
-      if (lastAction != "HOLD OTA..") { lastAction = "HOLD OTA.."; uiDirty = true; }
+    } else if (held >= 350) {
+      int p = (int)(((held - 350) * 100UL) / 1150UL);
+      if (abs(p - holdSetupPct) >= 8 || holdSetupPct == 0) {
+        holdSetupPct = max(5, p);
+        uiDirty = true;
+      }
     }
   }
 
@@ -974,7 +1113,7 @@ void loop() {
     knobMode = (knobMode + 1) % 3;
     gestureAcc = 0;
     sendPadEvent(5, 0);
-    lastAction = String("MODE ") + MODE_LABELS[knobMode];
+    toastUntilMs = 0;
     lastActMs = now;
     uiDirty = true;
   }
@@ -985,7 +1124,7 @@ void loop() {
       keyDebMs[i] = now;
       keyDown[i] = pressed;
       sendPadEvent(pressed ? 1 : 2, i + 1);
-      if (pressed) lastAction = KEY_LABELS[i];
+      if (pressed) showToast(KEY_LABELS[i], String("KEY ") + String(i + 1), 1200);
       lastActMs = now;
       uiDirty = true;
     }
@@ -1023,7 +1162,8 @@ void loop() {
     swRawPrev = swStable;
     swRawChgMs = millis();
     swDownMs = swRawChgMs;
-    swLongFired = (swStable == LOW);
+    swLongFired = false;
+    holdSetupPct = 0;
     clickPend = false;
   }
 
