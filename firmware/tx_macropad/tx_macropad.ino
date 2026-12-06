@@ -1,11 +1,11 @@
 // ============================================================================
-// ESP32-VibePad 无线 AI 宏键盘发射端 v1.1.0 (烧录到第 2 块 ESP32-S3-Zero)
+// ESP32-VibePad 无线 AI 宏键盘发射端 v1.2.0 (烧录到第 2 块 ESP32-S3-Zero)
 //
-// ✨ 新增 v1.1.0 核心体验：
-//   - 双击旋钮 0.1 秒切换 WIN ↔ MAC 双系统键位层（配合 Deskflow 跨屏绝配，断电记忆！）
-//   - OLED 顶部常驻 WIN/MAC 徽标 + 无线麦通话 MIC 实时联动指示
-//   - 5 分钟无操作自动进 Light Sleep 超低功耗休眠（任意按键/拧旋钮毫秒级唤醒，续航 1~2 个月！）
-//   - 保留：SCROLL / BRIGHT (实时百分比条) / ACTION (180° 锁屏 & WOL) + 长按 3 秒云端 OTA
+// ✨ v1.2.0 升级：
+//   - 内置设置/OTA 页全面重做为 LuCI / Argon 柔雾玻璃拟态风格（纯 SVG 图标 · 零 Emoji）
+//   - 新增 2.4G Wi-Fi 扫描下拉选择列表 (/api/scan)，选网免手敲 SSID！
+//   - 修复冷启动 OLED 偶尔未唤醒 + 开机可见青色状态灯闪烁
+//   - 保留：WIN/MAC 双系统层、MIC 联动、5 分钟超低功耗休眠、浏览器代拉高速云端 OTA
 //
 // ⚠️ Arduino IDE 烧录设置：
 //   Board: ESP32S3 Dev Module | USB Mode: Hardware CDC and JTAG | Flash Size: 4MB (32Mb)
@@ -25,12 +25,11 @@
 #include <driver/gpio.h>
 #include "ota_config.h"
 
-const char*    FW_VER       = "v1.1.3";
+const char*    FW_VER       = "v1.2.0";
 const uint8_t  WIFI_CH      = 6;
 const uint16_t PAD_MAGIC    = 0xB66B;
 const uint16_t STATUS_MAGIC = 0xC77C;
 
-// 引脚定义 (ESP32-S3-Zero 两侧外排 GPIO 1~13)
 const int PIN_OLED_SDA = 1;
 const int PIN_OLED_SCL = 2;
 const int PIN_ENC_A    = 3;
@@ -46,23 +45,23 @@ const char* KEY_LABELS[8] = {
 const char* MODE_LABELS[3] = {"SCROLL", "BRIGHT", "ACTION"};
 
 static constexpr int      GESTURE_STEPS = 10;
-static constexpr uint32_t OLED_SLEEP_MS = 60000UL;  // 60 秒息屏防烧屏
-static constexpr uint32_t DEEP_IDLE_MS  = 300000UL; // 5 分钟无操作进超低功耗 Light Sleep
+static constexpr uint32_t OLED_SLEEP_MS = 60000UL;
+static constexpr uint32_t DEEP_IDLE_MS  = 300000UL;
 
 #pragma pack(push, 1)
 struct PadPacket {
-  uint16_t magic;    // 0xB66B
+  uint16_t magic;
   uint16_t seq;
   uint8_t  evType;   // 1=KeyDown, 2=KeyUp, 3=KnobCW, 4=KnobCCW, 5=KnobClick, 6=Left180, 7=Right180, 8=OsSwitch
-  uint8_t  keyId;    // 1..8
+  uint8_t  keyId;
   uint8_t  knobMode; // 0=SCROLL, 1=BRIGHT, 2=ACTION
   uint8_t  osLayer;  // 0=WIN, 1=MAC
 };
 
 struct StatusPacket {
-  uint16_t magic;    // 0xC77C
-  uint8_t  brightPct;// 0..100 (255 = unchanged)
-  uint8_t  micActive;// 0=off, 1=on (255 = unchanged)
+  uint16_t magic;
+  uint8_t  brightPct;
+  uint8_t  micActive;
 };
 #pragma pack(pop)
 
@@ -113,11 +112,15 @@ void oledCmd(uint8_t c) {
   Wire.beginTransmission(oledAddr); Wire.write(0x00); Wire.write(c); Wire.endTransmission();
 }
 void oledInit() {
+  delay(80); // 冷启动稳压等待，避免上电 I2C 漏识别
   Wire.begin(PIN_OLED_SDA, PIN_OLED_SCL);
   Wire.setClock(400000);
-  for (uint8_t a : {(uint8_t)0x3C, (uint8_t)0x3D}) {
-    Wire.beginTransmission(a);
-    if (Wire.endTransmission() == 0) { oledAddr = a; oledFound = true; break; }
+  for (int tries = 0; tries < 3 && !oledFound; tries++) {
+    for (uint8_t a : {(uint8_t)0x3C, (uint8_t)0x3D}) {
+      Wire.beginTransmission(a);
+      if (Wire.endTransmission() == 0) { oledAddr = a; oledFound = true; break; }
+    }
+    if (!oledFound) delay(40);
   }
   if (!oledFound) return;
   const uint8_t seq[] = {
@@ -170,8 +173,8 @@ void fbCenter(int y, const char* s, int sc = 1) {
 }
 
 // -------------------- 状态与遥测 --------------------
-uint8_t  knobMode      = 0; // 0=SCROLL, 1=BRIGHT, 2=ACTION
-uint8_t  osLayer       = 0; // 0=WIN, 1=MAC (双击旋钮切换!)
+uint8_t  knobMode      = 0;
+uint8_t  osLayer       = 0;
 int      brightPct     = 70;
 bool     micLive       = false;
 volatile int syncedBright = -1;
@@ -221,7 +224,6 @@ void renderOled() {
     return;
   }
 
-  // 顶部栏：左侧反白 WIN/MAC 徽标 + 可选 MIC 通话提示 + 右侧当前旋钮模式
   fbFill(0, 0, 24, 11, true);
   fbText(3, 2, osLayer ? "MAC" : "WIN", 1, false);
   if (micLive) {
@@ -277,7 +279,7 @@ void onStatusRecv(const esp_now_recv_info_t *info, const uint8_t *data, int len)
 
 void initEspNow() {
   WiFi.mode(WIFI_STA);
-  WiFi.disconnect(false); // ⚠️ 千万不能传 true，传 true 会把 Wi-Fi 射频直接关掉导致 ESP-NOW 发不出包！
+  WiFi.disconnect(false);
   WiFi.setTxPower(WIFI_POWER_11dBm);
   esp_wifi_set_promiscuous(true);
   esp_wifi_set_channel(WIFI_CH, WIFI_SECOND_CHAN_NONE);
@@ -350,7 +352,6 @@ void triggerWolWake() {
   renderOled();
 }
 
-// 5 分钟无操作进入超低功耗 Light Sleep (<1mA)，任意按键或拧/按旋钮毫秒级唤醒！
 void enterLowPowerSleep() {
   if (oledFound && !oledSleeping) { oledSleeping = true; oledCmd(0xAE); }
   esp_now_deinit();
@@ -359,13 +360,10 @@ void enterLowPowerSleep() {
   gpio_wakeup_enable((gpio_num_t)PIN_ENC_SW, GPIO_INTR_LOW_LEVEL);
   gpio_wakeup_enable((gpio_num_t)PIN_ENC_A, digitalRead(PIN_ENC_A) ? GPIO_INTR_LOW_LEVEL : GPIO_INTR_HIGH_LEVEL);
   gpio_wakeup_enable((gpio_num_t)PIN_ENC_B, digitalRead(PIN_ENC_B) ? GPIO_INTR_LOW_LEVEL : GPIO_INTR_HIGH_LEVEL);
-  for (int i = 0; i < 8; i++) {
-    gpio_wakeup_enable((gpio_num_t)KEY_PINS[i], GPIO_INTR_LOW_LEVEL);
-  }
+  for (int i = 0; i < 8; i++) gpio_wakeup_enable((gpio_num_t)KEY_PINS[i], GPIO_INTR_LOW_LEVEL);
   esp_sleep_enable_gpio_wakeup();
   esp_light_sleep_start();
 
-  // 毫秒级唤醒：关闭唤醒触发器并恢复 ESP-NOW
   gpio_wakeup_disable((gpio_num_t)PIN_ENC_SW);
   gpio_wakeup_disable((gpio_num_t)PIN_ENC_A);
   gpio_wakeup_disable((gpio_num_t)PIN_ENC_B);
@@ -375,9 +373,21 @@ void enterLowPowerSleep() {
   uiDirty = true;
 }
 
+String escJsonStr(const String& s) {
+  String out;
+  for (size_t i = 0; i < s.length(); i++) {
+    char c = s[i];
+    if (c == '\\') out += "\\\\";
+    else if (c == '"') out += "\\\"";
+    else if ((unsigned char)c >= 0x20) out += c;
+  }
+  return out;
+}
+
+// -------------------- LuCI / Argon 柔雾玻璃内置配网 & 云端 OTA 控制台 --------------------
 void enterSetupMode() {
   setupMode = true;
-  setupWaitRel = true; // 等松开当前这次长按后，再重新计时长按退出，防止刚进去就立刻触发重启！
+  setupWaitRel = true;
   esp_now_deinit();
   setCpuFrequencyMhz(160);
   rgbLedWrite(PIN_RGB, 0, 12, 24);
@@ -392,34 +402,104 @@ void enterSetupMode() {
   if (ok) MDNS.begin("vibepad");
   else { WiFi.mode(WIFI_AP_STA); WiFi.softAP("VibePad-Setup"); }
 
+  // 2.4G Wi-Fi 扫描接口 (参考 LoveTV，自动去重并按信号强度排序)
+  web.on("/api/scan", HTTP_GET, []() {
+    int n = WiFi.scanNetworks(false, false);
+    String j = "[";
+    bool first = true;
+    for (int i = 0; i < n; i++) {
+      String ss = WiFi.SSID(i);
+      if (ss.length() == 0) continue;
+      bool dup = false;
+      for (int k = 0; k < i; k++) if (WiFi.SSID(k) == ss) { dup = true; break; }
+      if (dup) continue;
+      if (!first) j += ",";
+      first = false;
+      j += "{\"s\":\"" + escJsonStr(ss) + "\",\"r\":" + String(WiFi.RSSI(i)) + "}";
+    }
+    WiFi.scanDelete();
+    j += "]";
+    web.send(200, "application/json", j);
+  });
+
   web.on("/", HTTP_GET, []() {
-    String html = R"VPHTML(<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VibePad Setup & Cloud OTA</title>
-<style>body{font-family:system-ui;max-width:480px;margin:24px auto;padding:0 16px;background:#f2f0ea;color:#1d1d1b}
-.card{background:#faf9f5;border:1px solid #dfdcd3;border-radius:14px;padding:18px;margin-bottom:14px;box-shadow:0 4px 16px rgba(0,0,0,.04)}
-h2{margin:0 0 12px;font-size:16px}input{width:100%;box-sizing:border-box;padding:9px 10px;margin:6px 0 10px;border:1px solid #ddd;border-radius:8px}
-button{background:#e05a2b;color:#fff;border:none;padding:10px 16px;border-radius:8px;font-weight:600;cursor:pointer;width:100%;margin-top:4px}
-button.sec{background:#fff;color:#1d1d1b;border:1px solid #dfdcd3}.muted{font-size:12px;color:#666;line-height:1.6}</style></head><body>
-<div class="card"><h2>VibePad 云端在线 OTA 升级 (当前 )VPHTML" + String(FW_VER) + R"VPHTML()</h2>
-<label class="muted">云端 version.json 地址</label>
-<input id="otaUrl" value=")VPHTML" + otaUrl + R"VPHTML(" placeholder="https://你的域名/version.json">
-<button onclick="checkCloud()">检查云端最新版本</button>
-<div id="otaBox" class="muted" style="margin-top:8px"></div>
-<button id="otaGo" style="display:none;background:#18794e" onclick="startCloudOta()">一键开始云端无线升级</button></div>
+    String html = R"VPHTML(<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VibePad 无线设置与云端 OTA</title>
+<style>
+:root{--bg:linear-gradient(135deg,#EEF2FF 0%,#FFFFFF 52%,#FFF1EB 100%);--glass:rgba(255,255,255,.72);--bd:rgba(255,255,255,.65);--sub:rgba(244,244,245,.7);--ink:#11181C;--muted:#71717A;--pri:#E05A2B;--pri-s:rgba(224,90,43,.13);--ok:#17C964;--sh:0 4px 20px rgba(17,24,28,.06)}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif;background:var(--bg);color:var(--ink);padding:20px 14px}
+.wrap{max-width:540px;margin:0 auto}
+.top{display:flex;align-items:center;justify-content:space-between;background:var(--glass);backdrop-filter:blur(16px);border:1px solid var(--bd);border-radius:999px;padding:8px 16px;margin-bottom:16px;box-shadow:var(--sh)}
+.brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:15px}
+.bar{width:4px;height:18px;border-radius:99px;background:var(--pri)}
+.pill{font-family:monospace;font-size:11px;padding:3px 9px;border-radius:99px;background:var(--pri-s);color:var(--pri);font-weight:700}
+.card{background:var(--glass);backdrop-filter:blur(14px);border:1px solid var(--bd);border-radius:16px;padding:18px;margin-bottom:14px;box-shadow:var(--sh)}
+.hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.hd h3{margin:0;font-size:15px;display:flex;align-items:center;gap:7px}
+.ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;color:var(--pri)}
+label{display:block;font-size:12px;color:var(--muted);margin:8px 0 4px}
+input{width:100%;padding:9px 11px;border-radius:10px;border:1px solid rgba(0,0,0,.1);background:#fff;font-size:13px;outline:none}
+input:focus{border-color:var(--pri)}
+.row{display:flex;gap:8px;align-items:center}
+.btn{background:var(--pri);color:#fff;border:none;padding:9px 15px;border-radius:10px;font-weight:600;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn.sec{background:#fff;color:var(--ink);border:1px solid rgba(0,0,0,.1)}
+.btn.ok{background:var(--ok)}
+.btn.full{width:100%;margin-top:8px}
+.drop{display:none;margin-top:6px;background:#fff;border:1px solid rgba(0,0,0,.08);border-radius:10px;max-height:170px;overflow-y:auto;padding:4px}
+.drop.open{display:block}
+.di{padding:8px 10px;border-radius:8px;font-size:13px;cursor:pointer;display:flex;justify-content:space-between}
+.di:hover{background:var(--pri-s)}
+.muted{font-size:12px;color:var(--muted);line-height:1.6}
+</style></head><body><div class="wrap">
+<div class="top"><div class="brand"><span class="bar"></span>VibePad 无线控制台</div><span class="pill">)VPHTML" + String(FW_VER) + R"VPHTML(</span></div>
 
-<div class="card"><h2>Wi-Fi 与 WOL 远程开机设置</h2>
-<form method="POST" action="/save">
-<label class="muted">家里 Wi-Fi 名称</label><input name="ssid" value=")VPHTML" + wifiSsid + R"VPHTML(">
-<label class="muted">Wi-Fi 密码</label><input name="pass" type="password" value=")VPHTML" + wifiPass + R"VPHTML(">
-<label class="muted">电脑有线网卡 MAC 地址（右旋 180° WOL 开机）</label><input name="mac" placeholder="AA:BB:CC:DD:EE:FF" value=")VPHTML" + wolMacStr + R"VPHTML(">
-<label class="muted">云端 OTA 地址</label><input name="ota" value=")VPHTML" + otaUrl + R"VPHTML(">
-<button type="submit">保存设置并回到无线模式</button></form></div>
+<div class="card">
+  <div class="hd"><h3><svg class="ic" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>云端在线 OTA 升级</h3><span class="muted">浏览器极速代拉</span></div>
+  <label>云端 version.json 地址</label>
+  <div class="row"><input id="otaUrl" value=")VPHTML" + otaUrl + R"VPHTML(" placeholder="https://vibepad.imxbx.tech/version.json"><button class="btn" style="flex-shrink:0" onclick="checkCloud()">检查更新</button></div>
+  <div id="otaBox" class="muted" style="margin-top:8px">点击「检查更新」查看云端最新固件，浏览器自动拉取后局域网秒推升级。</div>
+  <button id="otaGo" class="btn ok full" style="display:none" onclick="startCloudOta()">一键开始云端无线升级</button>
+</div>
 
-<div class="card"><h2>本地 .bin 手动升级（备用）</h2>
-<form method="POST" action="/ota" enctype="multipart/form-data">
-<input type="file" name="fw" accept=".bin" required>
-<button class="sec" type="submit">上传 .bin 升级</button></form></div>
+<div class="card">
+  <div class="hd"><h3><svg class="ic" viewBox="0 0 24 24"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>2.4G Wi-Fi 与 WOL 远程开机</h3><button class="btn sec" style="padding:5px 10px;font-size:12px" onclick="scanWifi()">扫描 Wi-Fi</button></div>
+  <form method="POST" action="/save">
+    <label>选择或输入 2.4G Wi-Fi 名称</label>
+    <input id="ssid" name="ssid" value=")VPHTML" + wifiSsid + R"VPHTML(" placeholder="点右上角「扫描 Wi-Fi」下拉选择">
+    <div id="wDrop" class="drop"></div>
+    <label>Wi-Fi 密码</label>
+    <input name="pass" type="password" value=")VPHTML" + wifiPass + R"VPHTML(" placeholder="输入 Wi-Fi 密码">
+    <label>电脑有线网卡 MAC 地址（ACTION 右旋 180° WOL 开机）</label>
+    <input name="mac" value=")VPHTML" + wolMacStr + R"VPHTML(" placeholder="例如 AA:BB:CC:DD:EE:FF">
+    <label>保存云端 OTA 地址</label>
+    <input name="ota" value=")VPHTML" + otaUrl + R"VPHTML(" placeholder="https://vibepad.imxbx.tech/version.json">
+    <button class="btn full" type="submit">保存设置并回到无线模式</button>
+  </form>
+</div>
+
+<div class="card">
+  <div class="hd"><h3><svg class="ic" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>本地 .bin 固件手动升级</h3></div>
+  <form method="POST" action="/ota" enctype="multipart/form-data">
+    <input type="file" name="fw" accept=".bin" required>
+    <button class="btn sec full" type="submit">上传本地 .bin 升级</button>
+  </form>
+</div>
+</div>
 <script>
 let binUrl='';
+async function scanWifi(){
+  const d=document.getElementById('wDrop');
+  d.classList.add('open');
+  d.innerHTML='<div class="di">正在扫描附近 2.4G Wi-Fi...</div>';
+  try{
+    const list=await (await fetch('/api/scan')).json();
+    d.innerHTML=list.length?list.map(w=>`<div class="di" onclick="pickWifi('${w.s.replace(/'/g,"\\'")}')"><b>${w.s}</b><span class="muted">${w.r} dBm</span></div>`).join(''):'<div class="di">未搜到 2.4G 网络</div>';
+  }catch(e){ d.innerHTML='<div class="di">扫描失败，请重试</div>'; }
+}
+function pickWifi(s){
+  document.getElementById('ssid').value=s;
+  document.getElementById('wDrop').classList.remove('open');
+}
 async function checkCloud(){
   const u=document.getElementById('otaUrl').value.trim();
   if(!u) return alert('请先填写 version.json 地址');
@@ -428,22 +508,21 @@ async function checkCloud(){
     const d=await (await fetch(u+'?t='+Date.now())).json();
     binUrl=d.macropadUrl||d.url||'';
     document.getElementById('otaBox').innerHTML=`云端最新：<b>${d.version}</b><br>说明：${d.notes||''}<br>构建时间：${d.builtAt||''}`;
-    if(binUrl) document.getElementById('otaGo').style.display='block';
+    if(binUrl) document.getElementById('otaGo').style.display='inline-flex';
   }catch(e){ document.getElementById('otaBox').textContent='检查失败，请确认网络和地址正确'; }
 }
 async function startCloudOta(){
   if(!binUrl) return;
   const box=document.getElementById('otaBox');
-  box.textContent='浏览器正在极速拉取云端固件...';
+  box.textContent='浏览器正在拉取云端固件...';
   try{
     const resp=await fetch(binUrl+'?t='+Date.now());
     if(!resp.ok) throw new Error('HTTP '+resp.status);
     const blob=await resp.blob();
-    box.textContent=`已拉取 ${(blob.size/1024).toFixed(0)}KB，正在局域网秒推到键盘升级...`;
-    const fd=new FormData();
-    fd.append('fw', blob, 'tx_macropad.bin');
+    box.textContent=`已拉取 ${(blob.size/1024).toFixed(0)}KB，正在推送到键盘升级...`;
+    const fd=new FormData(); fd.append('fw', blob, 'tx_macropad.bin');
     const r=await fetch('/ota?size='+blob.size, {method:'POST', body:fd});
-    box.textContent=r.ok?'升级完成！键盘正在重启回到无线模式...':'写入失败：'+await r.text();
+    box.textContent=r.ok?'升级完成，键盘正在重启回到无线模式...':'失败：'+await r.text();
   }catch(e){ box.textContent='拉取失败：'+e.message; }
 }
 </script></body></html>)VPHTML";
@@ -493,7 +572,7 @@ async function startCloudOta(){
   renderOled();
 }
 
-// -------------------- EC11 硬件中断四倍频解码 + 单击/双击/长按 --------------------
+// -------------------- EC11 硬件中断四倍频解码 + 抗抖状态机 --------------------
 volatile uint8_t encPrev = 0;
 volatile int8_t  encAcc  = 0;
 bool     swStable    = true;
@@ -518,7 +597,7 @@ static void IRAM_ATTR onEncEdge() {
 void setup() {
   setCpuFrequencyMhz(80);
   Serial.begin(115200);
-  rgbLedWrite(PIN_RGB, 0, 8, 12);
+  rgbLedWrite(PIN_RGB, 0, 14, 24); // 开机可见青色启动指示
 
   prefs.begin("vibepad", false);
   wifiSsid  = prefs.getString("ssid", "");
@@ -542,6 +621,7 @@ void setup() {
 
   lastActMs = millis();
   renderOled();
+  delay(160);
   rgbLedWrite(PIN_RGB, 0, 0, 0);
 }
 
@@ -563,7 +643,6 @@ void loop() {
     return;
   }
 
-  // 双向遥测同步：亮度 + 无线麦状态
   int sb = syncedBright;
   if (sb >= 0) {
     syncedBright = -1;
@@ -581,7 +660,6 @@ void loop() {
     }
   }
 
-  // 1) EC11 旋转处理
   int8_t acc = encAcc;
   if (acc >= 2 || acc <= -2) {
     bool cw = (acc > 0);
@@ -621,10 +699,8 @@ void loop() {
     uiDirty = true;
   }
 
-  // 2) EC11 稳定防抖状态机：单击(切模式) / 双击(切 WIN↔MAC) / 长按 2 秒(进设置与 OTA，抗手抖!)
   bool swRaw = digitalRead(PIN_ENC_SW);
   if (swRaw != swRawPrev) { swRawPrev = swRaw; swRawChgMs = now; }
-  // 按下 20ms 确认，松开 60ms 确认（彻底无视按住时手抖瞬断，长按 100% 稳触发！）
   uint32_t debLim = (swRaw == LOW) ? 20 : 60;
   if (swRaw != swStable && (now - swRawChgMs >= debLim)) {
     swStable = swRaw;
@@ -657,7 +733,6 @@ void loop() {
       enterSetupMode();
       return;
     } else if (held >= 500) {
-      // 按住超过 0.5 秒立即在 OLED 提示 "HOLD OTA.."，松手前就能看到反馈
       if (lastAction != "HOLD OTA..") { lastAction = "HOLD OTA.."; uiDirty = true; }
     }
   }
@@ -672,7 +747,6 @@ void loop() {
     uiDirty = true;
   }
 
-  // 3) 8 颗机械键扫描
   for (int i = 0; i < 8; i++) {
     bool pressed = (digitalRead(KEY_PINS[i]) == LOW);
     if (pressed != keyDown[i] && (now - keyDebMs[i] > 25)) {
@@ -685,7 +759,6 @@ void loop() {
     }
   }
 
-  // 4) OLED 刷新 / 60 秒息屏 / 5 分钟超低功耗 Light Sleep
   if (uiDirty) {
     uiDirty = false;
     renderOled();
