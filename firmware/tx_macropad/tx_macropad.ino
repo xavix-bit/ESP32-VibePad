@@ -25,7 +25,7 @@
 #include <driver/gpio.h>
 #include "ota_config.h"
 
-const char*    FW_VER       = "v1.1.2";
+const char*    FW_VER       = "v1.1.3";
 const uint8_t  WIFI_CH      = 6;
 const uint16_t PAD_MAGIC    = 0xB66B;
 const uint16_t STATUS_MAGIC = 0xC77C;
@@ -72,6 +72,7 @@ uint16_t padSeq = 0;
 Preferences prefs;
 WebServer   web(80);
 bool        setupMode       = false;
+bool        setupWaitRel    = false;
 String      wifiSsid        = "";
 String      wifiPass        = "";
 String      wolMacStr       = "";
@@ -376,6 +377,8 @@ void enterLowPowerSleep() {
 
 void enterSetupMode() {
   setupMode = true;
+  setupWaitRel = true; // 等松开当前这次长按后，再重新计时长按退出，防止刚进去就立刻触发重启！
+  swDownMs = 0;
   esp_now_deinit();
   setCpuFrequencyMhz(160);
   rgbLedWrite(PIN_RGB, 0, 12, 24);
@@ -548,10 +551,15 @@ void loop() {
 
   if (setupMode) {
     web.handleClient();
-    if (digitalRead(PIN_ENC_SW) == LOW) {
+    bool low = (digitalRead(PIN_ENC_SW) == LOW);
+    if (setupWaitRel) {
+      if (!low) setupWaitRel = false;
+    } else if (low) {
       if (swDownMs == 0) swDownMs = now;
       else if (now - swDownMs > 2000) ESP.restart();
-    } else swDownMs = 0;
+    } else {
+      swDownMs = 0;
+    }
     delay(2);
     return;
   }
