@@ -706,7 +706,7 @@ async function checkCloudOta(){
   try{
     const d=await (await fetch(u+(u.includes('?')?'&':'?')+'t='+Date.now())).json();
     $('cloudVerSt').textContent='最新 '+(d.version||'-');
-    $('otaDetail').innerHTML=`云端版本 <b>${d.version||'-'}</b> · ${d.builtAt||''} · ${d.notes||''}`;
+    $('otaDetail').innerHTML=`云端版本 <b>${d.version||'-'}</b>  ${d.builtAt||''}  ${d.notes||''}`;
     if(d.macropadUrl||d.url) $('dlPad').href=d.macropadUrl||d.url;
     if(d.dongleUrl) $('dlRx').href=d.dongleUrl;
     if(d.micUrl) $('dlMic').href=d.micUrl;
