@@ -25,7 +25,7 @@
 #include <driver/gpio.h>
 #include "ota_config.h"
 
-const char*    FW_VER       = "v1.1.1";
+const char*    FW_VER       = "v1.1.2";
 const uint8_t  WIFI_CH      = 6;
 const uint16_t PAD_MAGIC    = 0xB66B;
 const uint16_t STATUS_MAGIC = 0xC77C;
@@ -494,7 +494,9 @@ async function startCloudOta(){
 // -------------------- EC11 硬件中断四倍频解码 + 单击/双击/长按 --------------------
 volatile uint8_t encPrev = 0;
 volatile int8_t  encAcc  = 0;
-bool     swPrev      = true;
+bool     swStable    = true;
+bool     swRawPrev   = true;
+uint32_t swRawChgMs  = 0;
 uint32_t swDownMs    = 0;
 bool     swLongFired = false;
 bool     clickPend   = false;
@@ -612,35 +614,46 @@ void loop() {
     uiDirty = true;
   }
 
-  // 2) EC11 单击(切模式) / 双击(切 WIN↔MAC 双系统层!) / 长按 3 秒(进设置与 OTA)
-  bool swNow = digitalRead(PIN_ENC_SW);
-  if (swNow == LOW) {
-    if (swPrev == HIGH) { swDownMs = now; swLongFired = false; }
-    else if (!swLongFired && (now - swDownMs >= 3000)) {
+  // 2) EC11 稳定防抖状态机：单击(切模式) / 双击(切 WIN↔MAC) / 长按 2 秒(进设置与 OTA，抗手抖!)
+  bool swRaw = digitalRead(PIN_ENC_SW);
+  if (swRaw != swRawPrev) { swRawPrev = swRaw; swRawChgMs = now; }
+  // 按下 20ms 确认，松开 60ms 确认（彻底无视按住时手抖瞬断，长按 100% 稳触发！）
+  uint32_t debLim = (swRaw == LOW) ? 20 : 60;
+  if (swRaw != swStable && (now - swRawChgMs >= debLim)) {
+    swStable = swRaw;
+    if (swStable == LOW) {
+      swDownMs = now;
+      swLongFired = false;
+    } else {
+      if (!swLongFired && (now - swDownMs > 25)) {
+        if (clickPend && (now - clickUpMs <= 280)) {
+          clickPend = false;
+          osLayer = osLayer ? 0 : 1;
+          prefs.putUChar("os", osLayer);
+          gestureAcc = 0;
+          sendPadEvent(8, 0);
+          lastAction = osLayer ? "OS: MAC" : "OS: WIN";
+          lastActMs = now;
+          uiDirty = true;
+        } else {
+          clickPend = true;
+          clickUpMs = now;
+        }
+      }
+    }
+  }
+  if (swStable == LOW && !swLongFired) {
+    uint32_t held = now - swDownMs;
+    if (held >= 2000) {
       swLongFired = true;
       clickPend = false;
       enterSetupMode();
       return;
-    }
-  } else if (swPrev == LOW) {
-    if (!swLongFired && (now - swDownMs > 28)) {
-      if (clickPend && (now - clickUpMs <= 280)) {
-        // 双击：瞬间切换 WIN ↔ MAC 系统键位层！
-        clickPend = false;
-        osLayer = osLayer ? 0 : 1;
-        prefs.putUChar("os", osLayer);
-        gestureAcc = 0;
-        sendPadEvent(8, 0);
-        lastAction = osLayer ? "OS: MAC" : "OS: WIN";
-        lastActMs = now;
-        uiDirty = true;
-      } else {
-        clickPend = true;
-        clickUpMs = now;
-      }
+    } else if (held >= 500) {
+      // 按住超过 0.5 秒立即在 OLED 提示 "HOLD OTA.."，松手前就能看到反馈
+      if (lastAction != "HOLD OTA..") { lastAction = "HOLD OTA.."; uiDirty = true; }
     }
   }
-  swPrev = swNow;
 
   if (clickPend && (now - clickUpMs > 280)) {
     clickPend = false;
