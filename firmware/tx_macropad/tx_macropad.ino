@@ -25,7 +25,7 @@
 #include <driver/gpio.h>
 #include "ota_config.h"
 
-const char*    FW_VER       = "v1.2.6";
+const char*    FW_VER       = "v1.2.7";
 const uint8_t  WIFI_CH      = 6;
 const uint16_t PAD_MAGIC    = 0xB66B;
 const uint16_t STATUS_MAGIC = 0xC77C;
@@ -44,7 +44,7 @@ const char* KEY_LABELS[8] = {
 };
 const char* MODE_LABELS[3] = {"SCROLL", "BRIGHT", "ACTION"};
 
-static constexpr int      GESTURE_STEPS = 10;
+static constexpr int      GESTURE_STEPS = 20;
 static constexpr uint32_t OLED_SLEEP_MS = 60000UL;
 static constexpr uint32_t DEEP_IDLE_MS  = 900000UL;
 
@@ -819,7 +819,7 @@ function pushBlob(blob){
     const xhr=new XMLHttpRequest();
     xhr.open('POST','/ota?size='+blob.size);
     xhr.upload.onprogress=e=>{if(e.lengthComputable){const p=Math.round(e.loaded*100/e.total);fill.style.width=p+'%';pct.textContent=p+'%';}};
-    xhr.onload=()=>{if(xhr.status===200){fill.style.width='100%';pct.textContent='100%';step.textContent='升级完成，键盘正在重启';res();}else rej(new Error(xhr.responseText||'HTTP '+xhr.status));};
+    xhr.onload=()=>{if(xhr.status===200){fill.style.width='100%';pct.textContent='100%';step.textContent='升级完成，键盘正在重启...';setTimeout(()=>{fill.style.background='var(--ok)';step.textContent='升级成功，键盘已回到 2.4G 无线模式（可关闭本页）';},3000);res();}else rej(new Error(xhr.responseText||'HTTP '+xhr.status));};
     xhr.onerror=()=>rej(new Error('传输中断'));
     xhr.send(fd);
   });
