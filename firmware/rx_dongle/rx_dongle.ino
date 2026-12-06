@@ -23,7 +23,7 @@
 #include "USBHIDConsumerControl.h"
 #include "USBHIDMouse.h"
 
-const char*    FW_VER          = "v1.2.5";
+const char*    FW_VER          = "v1.2.8";
 const uint8_t  WIFI_CH         = 6;
 const uint16_t PKT_MAGIC       = 0xA55A;
 const uint16_t PAD_MAGIC       = 0xB66B;
@@ -207,9 +207,11 @@ void processPadEvents() {
           Consumer.press(cw ? 0x006F : 0x0070);
           Consumer.release();
         } else {
+          // Windows 外接屏调光：使用标准键码 Ctrl+Alt+Shift+F11/F12 (绕过 TinyUSB >0x65 扩展键截断)
           Keyboard.press(KEY_LEFT_CTRL);
           Keyboard.press(KEY_LEFT_ALT);
-          Keyboard.press(cw ? KEY_F15 : KEY_F14);
+          Keyboard.press(KEY_LEFT_SHIFT);
+          Keyboard.press(cw ? KEY_F12 : KEY_F11);
           delay(22);
           Keyboard.releaseAll();
         }

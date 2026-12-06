@@ -53,6 +53,7 @@ static class VibePadBright {
   [DllImport("user32.dll")] static extern IntPtr SetWindowsHookEx(int idHook, LowLevelKeyboardProc lpfn, IntPtr hMod, uint dwThreadId);
   [DllImport("user32.dll")] static extern bool UnhookWindowsHookEx(IntPtr hhk);
   [DllImport("user32.dll")] static extern IntPtr CallNextHookEx(IntPtr hhk, int nCode, IntPtr wParam, IntPtr lParam);
+  [DllImport("user32.dll")] static extern short GetAsyncKeyState(int vKey);
   [DllImport("kernel32.dll")] static extern IntPtr GetModuleHandle(string lpModuleName);
 
   const int  WM_INPUT        = 0x00FF;
@@ -62,8 +63,13 @@ static class VibePadBright {
   const int  WH_KEYBOARD_LL  = 13;
   const int  WM_KEYDOWN      = 0x0100;
   const int  WM_SYSKEYDOWN   = 0x0104;
+  const uint VK_F11          = 0x7A;
+  const uint VK_F12          = 0x7B;
   const uint VK_F14          = 0x7D;
   const uint VK_F15          = 0x7E;
+  const int  VK_SHIFT        = 0x10;
+  const int  VK_CONTROL      = 0x11;
+  const int  VK_MENU         = 0x12;
 
   static readonly string LogPath = Path.Combine(Path.GetTempPath(), "vibepad_bright.log");
   static readonly object ddcLock = new object();
@@ -132,8 +138,9 @@ static class VibePadBright {
   static IntPtr HookCallback(int nCode, IntPtr wParam, IntPtr lParam) {
     if (nCode >= 0 && (wParam == (IntPtr)WM_KEYDOWN || wParam == (IntPtr)WM_SYSKEYDOWN)) {
       var kb = (KBDLLHOOKSTRUCT)Marshal.PtrToStructure(lParam, typeof(KBDLLHOOKSTRUCT));
-      if (kb.vkCode == VK_F14) { QueueAdjust(-5); return (IntPtr)1; }
-      if (kb.vkCode == VK_F15) { QueueAdjust(5);  return (IntPtr)1; }
+      bool cas = (GetAsyncKeyState(VK_CONTROL) < 0) && (GetAsyncKeyState(VK_MENU) < 0) && (GetAsyncKeyState(VK_SHIFT) < 0);
+      if (kb.vkCode == VK_F14 || (cas && kb.vkCode == VK_F11)) { QueueAdjust(-5); return (IntPtr)1; }
+      if (kb.vkCode == VK_F15 || (cas && kb.vkCode == VK_F12)) { QueueAdjust(5);  return (IntPtr)1; }
     }
     return CallNextHookEx(hookId, nCode, wParam, lParam);
   }
@@ -165,12 +172,16 @@ static class VibePadBright {
             uint dwType = BitConverter.ToUInt32(buf, 0);
             if (dwType == RIM_TYPEHID) {
               int off = (int)hdrSz + 8; // skip dwSizeHid (4) + dwCount (4)
-              if (sz >= off + 2) {
-                // Report may start with ReportID byte (1B) + 2B little-endian usage, or 2B usage directly
-                ushort u0 = BitConverter.ToUInt16(buf, off);
-                ushort u1 = (sz >= off + 3) ? BitConverter.ToUInt16(buf, off + 1) : (ushort)0;
-                if (u0 == 0x006F || u1 == 0x006F) { Log("HID BRI_UP"); QueueAdjust(5); }
-                else if (u0 == 0x0070 || u1 == 0x0070) { Log("HID BRI_DN"); QueueAdjust(-5); }
+              int dataLen = (int)sz - off;
+              if (dataLen > 0) {
+                string hex = BitConverter.ToString(buf, off, Math.Min(dataLen, 16));
+                Log("HID_RAW len=" + dataLen + " hex=" + hex);
+                // Scan all 16-bit LE values in report for 0x006F (Bright+) or 0x0070 (Bright-)
+                for (int i = 0; i + 1 < dataLen; i++) {
+                  ushort u = BitConverter.ToUInt16(buf, off + i);
+                  if (u == 0x006F) { Log("HID BRI_UP"); QueueAdjust(5); break; }
+                  if (u == 0x0070) { Log("HID BRI_DN"); QueueAdjust(-5); break; }
+                }
               }
             }
           }
