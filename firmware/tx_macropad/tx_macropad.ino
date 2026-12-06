@@ -25,7 +25,7 @@
 #include <driver/gpio.h>
 #include "ota_config.h"
 
-const char*    FW_VER       = "v1.2.3";
+const char*    FW_VER       = "v1.2.4";
 const uint8_t  WIFI_CH      = 6;
 const uint16_t PAD_MAGIC    = 0xB66B;
 const uint16_t STATUS_MAGIC = 0xC77C;
@@ -356,6 +356,7 @@ void enterLowPowerSleep() {
   if (oledFound && !oledSleeping) { oledSleeping = true; oledCmd(0xAE); }
   esp_now_deinit();
   WiFi.mode(WIFI_OFF);
+  delay(20);
 
   gpio_wakeup_enable((gpio_num_t)PIN_ENC_SW, GPIO_INTR_LOW_LEVEL);
   gpio_wakeup_enable((gpio_num_t)PIN_ENC_A, digitalRead(PIN_ENC_A) ? GPIO_INTR_LOW_LEVEL : GPIO_INTR_HIGH_LEVEL);
@@ -368,6 +369,12 @@ void enterLowPowerSleep() {
   gpio_wakeup_disable((gpio_num_t)PIN_ENC_A);
   gpio_wakeup_disable((gpio_num_t)PIN_ENC_B);
   for (int i = 0; i < 8; i++) gpio_wakeup_disable((gpio_num_t)KEY_PINS[i]);
+
+  pinMode(PIN_ENC_A,  INPUT_PULLUP);
+  pinMode(PIN_ENC_B,  INPUT_PULLUP);
+  pinMode(PIN_ENC_SW, INPUT_PULLUP);
+  for (int i = 0; i < 8; i++) pinMode(KEY_PINS[i], INPUT_PULLUP);
+
   initEspNow();
   lastActMs = millis();
   uiDirty = true;
@@ -982,6 +989,19 @@ void loop() {
     }
   }
 
+  // 备用进入无线后台组合键：同时长按 KEY 1 + KEY 8 两秒
+  static uint32_t comboMs = 0;
+  if (keyDown[0] && keyDown[7]) {
+    if (comboMs == 0) comboMs = now;
+    else if (now - comboMs >= 2000) {
+      comboMs = 0;
+      enterSetupMode();
+      return;
+    }
+  } else {
+    comboMs = 0;
+  }
+
   if (uiDirty) {
     uiDirty = false;
     renderOled();
@@ -989,7 +1009,20 @@ void loop() {
     oledSleeping = true;
     oledCmd(0xAE);
   } else if (!clickPend && (now - lastActMs > DEEP_IDLE_MS)) {
+    detachInterrupt(digitalPinToInterrupt(PIN_ENC_A));
+    detachInterrupt(digitalPinToInterrupt(PIN_ENC_B));
     enterLowPowerSleep();
+    // 唤醒后重新挂载 EC11 边沿中断并同步旋钮开关状态，防止休眠唤醒后卡死
+    encPrev = ((uint8_t)digitalRead(PIN_ENC_A) << 1) | (uint8_t)digitalRead(PIN_ENC_B);
+    encAcc  = 0;
+    attachInterrupt(digitalPinToInterrupt(PIN_ENC_A), onEncEdge, CHANGE);
+    attachInterrupt(digitalPinToInterrupt(PIN_ENC_B), onEncEdge, CHANGE);
+    swStable = digitalRead(PIN_ENC_SW);
+    swRawPrev = swStable;
+    swRawChgMs = millis();
+    swDownMs = swRawChgMs;
+    swLongFired = (swStable == LOW);
+    clickPend = false;
   }
 
   delay(1);
