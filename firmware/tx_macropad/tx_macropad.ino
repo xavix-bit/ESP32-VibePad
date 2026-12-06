@@ -25,7 +25,7 @@
 #include <driver/gpio.h>
 #include "ota_config.h"
 
-const char*    FW_VER       = "v1.2.0";
+const char*    FW_VER       = "v1.2.1";
 const uint8_t  WIFI_CH      = 6;
 const uint16_t PAD_MAGIC    = 0xB66B;
 const uint16_t STATUS_MAGIC = 0xC77C;
@@ -395,12 +395,13 @@ void enterSetupMode() {
   bool ok = false;
   if (!wifiSsid.isEmpty()) {
     WiFi.mode(WIFI_STA);
+    WiFi.setTxPower(WIFI_POWER_11dBm);
     WiFi.begin(wifiSsid.c_str(), wifiPass.c_str());
-    for (int i = 0; i < 20 && WiFi.status() != WL_CONNECTED; i++) delay(300);
+    for (int i = 0; i < 24 && WiFi.status() != WL_CONNECTED; i++) delay(500);
     ok = (WiFi.status() == WL_CONNECTED);
   }
   if (ok) MDNS.begin("vibepad");
-  else { WiFi.mode(WIFI_AP_STA); WiFi.softAP("VibePad-Setup"); }
+  else { WiFi.mode(WIFI_AP_STA); WiFi.setTxPower(WIFI_POWER_11dBm); WiFi.softAP("VibePad-Setup"); }
 
   // 2.4G Wi-Fi 扫描接口 (参考 LoveTV，自动去重并按信号强度排序)
   web.on("/api/scan", HTTP_GET, []() {
@@ -630,6 +631,12 @@ void loop() {
 
   if (setupMode) {
     web.handleClient();
+    static bool shownStaIp = false;
+    if (!shownStaIp && WiFi.status() == WL_CONNECTED) {
+      shownStaIp = true;
+      MDNS.begin("vibepad");
+      renderOled();
+    }
     bool low = (digitalRead(PIN_ENC_SW) == LOW);
     if (setupWaitRel) {
       if (!low) { setupWaitRel = false; swDownMs = 0; }
