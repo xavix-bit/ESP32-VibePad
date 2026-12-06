@@ -61,12 +61,12 @@ key_grid_y = -18.5;
 // --- 顶部仪表盘功能区 ---
 func_row_y = 24.0;
 
-// --- 左侧：0.96 寸 OLED 屏 ---
+// --- 左侧：0.96 寸 OLED 屏 (实测 PCB 27.0 x 26.6 mm) ---
 oled_x = -33.0;
 oled_win_w = 23.8;
 oled_win_h = 13.2;
-oled_pcb_w = 27.8;
-oled_pcb_h = 28.2;
+oled_pcb_w = 27.0;
+oled_pcb_h = 26.6;
 
 // --- 中间：独立迷你无线麦 磁吸充电卡槽 ---
 dock_x = 1.0;
@@ -76,13 +76,13 @@ mic_box_h = 13.4;
 mic_box_r = 5.5;
 dock_gap = 0.4;
 dock_depth = 5.4;
-pogo_slot_w = 12.2;     // 【实测核对】2P 磁吸 Pogo Pin 宽 (mm)
-pogo_slot_d = 4.2;      // 【实测核对】2P 磁吸 Pogo Pin 厚 (mm)
+pogo_slot_w = 14.6;     // 【实测更新】2P 磁吸 Pogo Pin 宽 (实测 14.3mm + 0.3mm 间隙)
+pogo_slot_d = 8.2;      // 【实测更新】2P 磁吸 Pogo Pin 厚 (实测 7.9mm + 0.3mm 间隙)
 
-// --- 右侧：EC11 + Ø20 mm 铝合金旋钮 ---
+// --- 右侧：EC11 + Ø22.2 mm 铝合金旋钮 ---
 knob_x = 34.0;
 ec11_hole_d = 7.3;
-knob_cap_d = 20.0;
+knob_cap_d = 22.2;
 
 // --- 后方 Type-C 与独立电源开关 ---
 usb_w = 9.4;
@@ -158,30 +158,14 @@ module top_case_raw() {
     z_deck_top = top_total_h;
 
     difference() {
-        union() {
-            // 1) 轻盈大倒角上盖主体
-            chamfered_box(case_w, case_d, top_total_h, corner_r, ch_bot = 0, ch_top = top_chamfer);
-
-            // 2) 下伸定位止口 (穿过撞色中框卡入底壳，一举三得自动对中！)
-            translate([0, 0, -(ring_h + 1.8)])
-                difference() {
-                    rounded_box(inner_w - 0.5, inner_d - 0.5, ring_h + 1.8 + eps, max(0.5, corner_r - wall_t - 0.25));
-                    translate([0, 0, -eps])
-                        rounded_box(inner_w - 2.9, inner_d - 2.9, ring_h + 1.8 + 3 * eps, max(0.5, corner_r - wall_t - 1.45));
-                }
-        }
+        // 1) 轻盈大倒角上盖主体
+        chamfered_box(case_w, case_d, top_total_h, corner_r, ch_bot = 0, ch_top = top_chamfer);
 
         // 挖空内腔
         translate([0, 0, -eps])
             rounded_box(inner_w, inner_d, z_deck_bot + eps, max(0.5, corner_r - wall_t));
 
-        // --- 美学细节 1：顶部一体化「仪表盘」浅凹区 (0.45 mm 深，框住 OLED + 麦槽 + 旋钮) ---
-        translate([0, func_row_y, z_deck_top - 0.45])
-            rounded_box(case_w - 11.0, 30.0, 0.45 + eps, 6.5);
-
-        // --- 美学细节 2：下方 8 键「浅凹按键框」 (0.5 mm 深，让键帽像嵌在客制化铝坨坨里) ---
-        translate([0, key_grid_y, z_deck_top - 0.5])
-            rounded_box(key_cols * key_pitch + 2.4, key_rows * key_pitch + 2.4, 0.5 + eps, 4.0);
+        // (顶面保持 100% 齐平贴床打印：零底面悬空桥接、零支撑、外表面哑光质感最平整！)
 
         // --- A) 2 x 4 静音机械轴卡口 ---
         for (c = [0 : key_cols - 1], r = [0 : key_rows - 1]) {
@@ -222,6 +206,14 @@ module top_case_raw() {
         translate([knob_x, func_row_y, z_deck_bot - eps])
             cylinder(d = ec11_hole_d, h = top_deck_t + 2 * eps);
     }
+
+    // 下伸定位止口：直接从实体顶板 z_deck_bot 一体生根向下延伸到 -(ring_h + 1.8)，100% 实心贴合绝不悬空！
+    translate([0, 0, -(ring_h + 1.8)])
+        difference() {
+            rounded_box(inner_w - 0.5, inner_d - 0.5, z_deck_bot + ring_h + 1.8 + eps, max(0.5, corner_r - wall_t - 0.25));
+            translate([0, 0, -eps])
+                rounded_box(inner_w - 2.9, inner_d - 2.9, z_deck_bot + ring_h + 1.8 + 3 * eps, max(0.5, corner_r - wall_t - 1.45));
+        }
 
     // 内侧 OLED 限位筋
     for (sx = [-1, 1], sy = [-1, 1]) {
@@ -272,8 +264,13 @@ module dock_cup() {
         union() {
             rounded_box(dock_cut_w + 2 * cup_wall, dock_cut_d + 2 * cup_wall,
                         cup_floor_t + cup_inner_h, dock_cut_r + cup_wall);
-            translate([0, 0, cup_floor_t + cup_inner_h - 1.4])
-                rounded_box(flange_w, flange_d, 1.4, dock_cut_r + cup_wall + 2.0);
+            // 45° 斜撑托缘：0 悬空 0 支撑直接平放打印！
+            hull() {
+                translate([0, 0, cup_floor_t + cup_inner_h - 3.6])
+                    rounded_box(dock_cut_w + 2 * cup_wall, dock_cut_d + 2 * cup_wall, 0.02, dock_cut_r + cup_wall);
+                translate([0, 0, cup_floor_t + cup_inner_h - 1.4])
+                    rounded_box(flange_w, flange_d, 1.4, dock_cut_r + cup_wall + 2.0);
+            }
         }
         translate([0, 0, cup_floor_t])
             rounded_box(dock_cut_w, dock_cut_d, cup_inner_h + 1.0, dock_cut_r);

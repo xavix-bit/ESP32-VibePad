@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VibePad Web Configurator · WIN / MAC 双系统网页驱动</title>
+<style>
+  :root{--bg:#f2f0ea;--card:#faf9f5;--ink:#1d1d1b;--muted:#76736a;--line:#dfdcd3;--pri:#e05a2b;--pri-s:#fbe8e1;--r:14px}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);padding:24px 16px}
+  .wrap{max-width:860px;margin:0 auto}
+  .hd{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:20px}
+  .brand{display:flex;align-items:center;gap:10px}
+  .dot{width:12px;height:12px;border-radius:50%;background:var(--pri)}
+  h1{margin:0;font-size:20px;letter-spacing:.5px}
+  .sub{font-size:12px;color:var(--muted)}
+  .btn{background:var(--pri);color:#fff;border:none;padding:9px 16px;border-radius:10px;font-weight:600;cursor:pointer;font-size:13px}
+  .btn.sec{background:#fff;color:var(--ink);border:1px solid var(--line)}
+  .btn.rec{background:#18794e;color:#fff}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px 20px;margin-bottom:16px;box-shadow:0 4px 18px rgba(0,0,0,.04)}
+  .card h2{margin:0 0 12px;font-size:15px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+  .os-tabs{display:inline-flex;background:#e7e4dc;padding:3px;border-radius:10px;gap:3px}
+  .os-tab{border:none;background:transparent;padding:6px 14px;border-radius:8px;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer}
+  .os-tab.active{background:#fff;color:var(--pri);box-shadow:0 2px 6px rgba(0,0,0,.06)}
+  .pad-board{background:#e7e4dc;border:2px solid #d5d1c6;border-radius:18px;padding:18px;display:grid;gap:14px}
+  .top-row{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:12px;align-items:center}
+  .oled{background:#121518;color:#d6f5ff;border-radius:10px;padding:12px;font-family:monospace;font-size:12px;border:2px solid #2b2f34}
+  .knob-box{background:#fff;border:2px solid var(--line);border-radius:14px;padding:12px;text-align:center;cursor:pointer;transition:.15s}
+  .knob-box.active,.keycap.active{border-color:var(--pri);box-shadow:0 0 0 3px var(--pri-s)}
+  .keys{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+  .keycap{background:#fff;border:2px solid var(--line);border-radius:12px;padding:12px 10px;cursor:pointer;transition:.15s;text-align:left}
+  .keycap.accent{background:#fff4ef;border-color:#f2b8a2}
+  .keycap .k-id{font-size:11px;color:var(--muted);font-family:monospace}
+  .keycap .k-name{font-weight:700;font-size:14px;margin:2px 0}
+  .keycap .k-bind{font-size:12px;color:var(--pri);font-family:monospace}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  select,input{padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:13px}
+  .chk{display:inline-flex;align-items:center;gap:5px;padding:6px 10px;background:#fff;border:1px solid var(--line);border-radius:8px;font-size:13px;cursor:pointer}
+  .status{font-size:12px;padding:4px 10px;border-radius:99px;background:#eae7df;color:var(--muted)}
+  .status.ok{background:#e3f6ea;color:#18794e}
+  .tip{font-size:12px;color:var(--muted);line-height:1.7}
+  @media(max-width:640px){.keys{grid-template-columns:repeat(2,1fr)}.top-row{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hd">
+    <div class="brand">
+      <div class="dot"></div>
+      <div>
+        <h1>VibePad 网页版驱动</h1>
+        <div class="sub">WIN / MAC 双系统层（Deskflow 绝配）· 双击旋钮秒切换 · WebSerial 免装软件</div>
+      </div>
+    </div>
+    <div class="row">
+      <span class="status" id="connSt">未连接接收棒</span>
+      <button class="btn" onclick="connectSerial()">连接 VibePad 接收棒</button>
+      <button class="btn sec" onclick="resetDefaults()">恢复默认</button>
+    </div>
+  </div>
+
+  <!-- 博朗风可视化键盘俯视图 + WIN/MAC 双层切换 -->
+  <div class="card">
+    <h2>
+      <div class="os-tabs">
+        <button class="os-tab active" id="tabWin" onclick="switchLayer(0)">Windows 键位层</button>
+        <button class="os-tab" id="tabMac" onclick="switchLayer(1)">macOS 键位层 (⌘)</button>
+      </div>
+      <span class="sub" id="fwVer">v1.1.0</span>
+    </h2>
+    <div class="pad-board">
+      <div class="top-row">
+        <div class="oled">
+          <div id="oledTop">WIN &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; [ACTION]</div>
+          <div style="margin-top:6px;font-size:14px;color:#fff">&lt;&lt; LOCK / WOL &gt;&gt;</div>
+        </div>
+        <div class="knob-box" id="slot-8" onclick="selectSlot(8)">
+          <div class="k-id">ACTION · 左旋 180°</div>
+          <div class="k-name">多功能左旋</div>
+          <div class="k-bind" id="bind-8">Win + L</div>
+        </div>
+        <div class="knob-box" id="slot-9" onclick="selectSlot(9)">
+          <div class="k-id">ACTION · 右旋 180°</div>
+          <div class="k-name">多功能右旋</div>
+          <div class="k-bind" id="bind-9">WOL 隔空开机</div>
+        </div>
+      </div>
+      <div class="keys" id="keyGrid"></div>
+    </div>
+  </div>
+
+  <!-- 选中按键编辑器 + 真键盘一键录制 -->
+  <div class="card">
+    <h2>
+      <span id="editTitle">编辑 [WIN]：KEY 1 · 语音麦</span>
+      <button class="btn sec" id="recBtn" onclick="toggleRecord()">点击按键盘录制快捷键</button>
+    </h2>
+    <div class="row" style="margin-bottom:12px">
+      <label class="chk"><input type="checkbox" id="mCtrl"> <span id="lCtrl">Ctrl</span></label>
+      <label class="chk"><input type="checkbox" id="mShift"> <span id="lShift">Shift</span></label>
+      <label class="chk"><input type="checkbox" id="mAlt"> <span id="lAlt">Alt</span></label>
+      <label class="chk"><input type="checkbox" id="mWin"> <span id="lWin">Win</span></label>
+      <select id="keySel"></select>
+      <button class="btn" onclick="saveCurrentSlot()">写入接收棒</button>
+    </div>
+    <div class="tip">提示：键盘端<b>双击旋钮</b>可随时在 <b>WIN ↔ MAC</b> 两套键位之间秒切换；macOS 层下 <code>BRIGHT</code> 模式自动发原生亮度键（免装软件），<code>ACTION</code> 左旋 180° 默认发 <code>⌃+⌘+Q</code> 原生锁屏。</div>
+  </div>
+
+  <!-- 旋钮模式 1 & 模式 2 设置 -->
+  <div class="card">
+    <h2>旋钮模式 1（滚轮）与 模式 2（屏幕亮度）</h2>
+    <div class="row" style="margin-bottom:10px">
+      <span style="font-size:13px;font-weight:600">Windows 亮度方式：</span>
+      <select id="briMode">
+        <option value="0">外接显示器推荐：发 Ctrl+Alt+F14/F15（配合 Twinkle Tray）</option>
+        <option value="1">笔记本自带屏：原生 USB HID 亮度键</option>
+      </select>
+      <span style="font-size:13px;font-weight:600;margin-left:8px">滚轮速度：</span>
+      <select id="scrStep">
+        <option value="1">1（精细）</option>
+        <option value="2" selected>2（适中）</option>
+        <option value="3">3（较快）</option>
+        <option value="4">4（极速）</option>
+      </select>
+      <button class="btn" onclick="saveKnobCfg()">保存旋钮设置</button>
+    </div>
+    <div class="row" style="margin-top:12px;padding-top:12px;border-top:1px dashed var(--line)">
+      <span style="font-size:13px;font-weight:600">双向同步 OLED 亮度显示：</span>
+      <input type="range" id="syncBri" min="0" max="100" value="70" oninput="document.getElementById('syncBriTxt').textContent=this.value+'%'" onchange="syncBriToOled(this.value)">
+      <span id="syncBriTxt" style="font-family:monospace;font-size:13px">70%</span>
+      <span class="sub">（切到 BRIGHT 档后拖动滑块，键盘 OLED 亮度条实时跟着变）</span>
+    </div>
+  </div>
+
+  <!-- 云端在线 OTA 升级中心 -->
+  <div class="card">
+    <h2><span>云端在线 OTA 升级中心</span><span class="sub" id="cloudVerSt">等待检查</span></h2>
+    <div class="row" style="margin-bottom:10px">
+      <input id="otaUrl" style="flex:1" placeholder="云端 version.json 地址" value="./version.json">
+      <button class="btn" onclick="checkCloudOta()">检查云端更新</button>
+    </div>
+    <div id="otaDetail" class="tip" style="margin-bottom:10px">同时追踪宏键盘（tx_macropad）、接收棒（rx_dongle）、无线麦（tx_minimic）三套最新云端固件。</div>
+    <div class="row" id="otaBtns" style="display:none">
+      <a class="btn" style="text-decoration:none" href="http://vibepad.local" target="_blank">打开宏键盘无线 OTA (vibepad.local)</a>
+      <a class="btn sec" style="text-decoration:none" id="dlPad" href="#" download>下载宏键盘 .bin</a>
+      <a class="btn sec" style="text-decoration:none" id="dlRx" href="#" download>下载接收棒 .bin</a>
+      <a class="btn sec" style="text-decoration:none" id="dlMic" href="#" download>下载无线麦 .bin</a>
+    </div>
+  </div>
+</div>
+
+<script>
+const KEY_NAMES = ['语音麦','Gemini','Claude','OpenAI','Cursor','Vibe 终端','Git 分支','Enter 发送','ACTION 左旋 180°','ACTION 右旋 180°'];
+const KEY_OPTIONS = [
+  [0, '无 / WOL 唤醒'],
+  [176, 'Enter'], [32, 'Space'], [179, 'Tab'], [177, 'Esc'], [178, 'Backspace'],
+  [96, '`'], [45, '-'], [61, '='],
+  ...[...'abcdefghijklmnopqrstuvwxyz'].map(c => [c.charCodeAt(0), c.toUpperCase()]),
+  ...[...'0123456789'].map(c => [c.charCodeAt(0), c]),
+  [194,'F1'],[195,'F2'],[196,'F3'],[197,'F4'],[198,'F5'],[199,'F6'],
+  [200,'F7'],[201,'F8'],[202,'F9'],[203,'F10'],[204,'F11'],[205,'F12'],
+  [240,'F13'],[241,'F14'],[242,'F15'],[243,'F16']
+];
+let layers = [
+  [[8,104],[5,103],[1,108],[1,105],[3,112],[1,96],[3,103],[0,176],[8,108],[0,0]], // WIN
+  [[8,32],[12,103],[8,108],[8,105],[10,112],[1,96],[10,103],[0,176],[9,113],[0,0]] // MAC
+];
+let curLayer = 0, curSlot = 0, recording = false, port = null, writer = null, reader = null;
+
+const keySel = document.getElementById('keySel');
+KEY_OPTIONS.forEach(([code, lbl]) => {
+  const o = document.createElement('option'); o.value = code; o.textContent = lbl; keySel.appendChild(o);
+});
+
+function fmtBind([mod, key], idx, layer) {
+  if (mod === 0 && key === 0) return idx === 9 ? 'WOL 隔空开机' : '未绑定';
+  const parts = [];
+  if (layer === 1) {
+    if (mod & 1) parts.push('⌃');
+    if (mod & 2) parts.push('⇧');
+    if (mod & 4) parts.push('⌥');
+    if (mod & 8) parts.push('⌘');
+  } else {
+    if (mod & 1) parts.push('Ctrl');
+    if (mod & 2) parts.push('Shift');
+    if (mod & 4) parts.push('Alt');
+    if (mod & 8) parts.push('Win');
+  }
+  const found = KEY_OPTIONS.find(x => x[0] === key);
+  if (found && key !== 0) parts.push(found[1]);
+  return parts.join(layer === 1 ? ' ' : ' + ');
+}
+
+function switchLayer(l) {
+  curLayer = l;
+  document.getElementById('tabWin').classList.toggle('active', l === 0);
+  document.getElementById('tabMac').classList.toggle('active', l === 1);
+  document.getElementById('oledTop').innerHTML = (l ? 'MAC' : 'WIN') + ' &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; [ACTION]';
+  document.getElementById('lCtrl').textContent  = l ? '⌃ Ctrl' : 'Ctrl';
+  document.getElementById('lShift').textContent = l ? '⇧ Shift' : 'Shift';
+  document.getElementById('lAlt').textContent   = l ? '⌥ Option' : 'Alt';
+  document.getElementById('lWin').textContent   = l ? '⌘ Cmd' : 'Win';
+  selectSlot(curSlot);
+}
+
+function renderBoard() {
+  const grid = document.getElementById('keyGrid');
+  grid.innerHTML = '';
+  const slots = layers[curLayer];
+  for (let i = 0; i < 8; i++) {
+    const div = document.createElement('div');
+    div.className = 'keycap' + (i === 0 ? ' accent' : '') + (curSlot === i ? ' active' : '');
+    div.onclick = () => selectSlot(i);
+    div.innerHTML = `<div class="k-id">KEY ${i+1}</div><div class="k-name">${KEY_NAMES[i]}</div><div class="k-bind">${fmtBind(slots[i], i, curLayer)}</div>`;
+    grid.appendChild(div);
+  }
+  [8, 9].forEach(i => {
+    document.getElementById('slot-' + i).classList.toggle('active', curSlot === i);
+    document.getElementById('bind-' + i).textContent = fmtBind(slots[i], i, curLayer);
+  });
+}
+
+function selectSlot(i) {
+  curSlot = i;
+  const tag = curLayer ? 'MAC' : 'WIN';
+  document.getElementById('editTitle').textContent = `编辑 [${tag}]：` + (i < 8 ? `KEY ${i+1} · ` : '') + KEY_NAMES[i];
+  const [mod, key] = layers[curLayer][i];
+  document.getElementById('mCtrl').checked  = !!(mod & 1);
+  document.getElementById('mShift').checked = !!(mod & 2);
+  document.getElementById('mAlt').checked   = !!(mod & 4);
+  document.getElementById('mWin').checked   = !!(mod & 8);
+  keySel.value = key;
+  renderBoard();
+}
+
+function toggleRecord() {
+  recording = !recording;
+  const b = document.getElementById('recBtn');
+  b.className = recording ? 'btn rec' : 'btn sec';
+  b.textContent = recording ? '请直接按下组合键...（按 Esc 取消）' : '点击按键盘录制快捷键';
+}
+
+window.addEventListener('keydown', (e) => {
+  if (!recording) return;
+  e.preventDefault();
+  if (['Control','Shift','Alt','Meta'].includes(e.key)) return;
+  let code = 0;
+  if (e.key === 'Enter') code = 176;
+  else if (e.key === ' ') code = 32;
+  else if (e.key === 'Tab') code = 179;
+  else if (e.key === 'Escape') { toggleRecord(); return; }
+  else if (e.key === 'Backspace') code = 178;
+  else if (/^F(\d+)$/.test(e.key)) {
+    const n = parseInt(e.key.slice(1), 10);
+    if (n >= 1 && n <= 12) code = 193 + n;
+    else if (n >= 13 && n <= 16) code = 227 + n;
+  } else if (e.key.length === 1) {
+    code = e.key.toLowerCase().charCodeAt(0);
+  }
+  if (!KEY_OPTIONS.some(x => x[0] === code)) return;
+  document.getElementById('mCtrl').checked  = e.ctrlKey;
+  document.getElementById('mShift').checked = e.shiftKey;
+  document.getElementById('mAlt').checked   = e.altKey;
+  document.getElementById('mWin').checked   = e.metaKey;
+  keySel.value = code;
+  toggleRecord();
+});
+
+async function sendLine(s) {
+  if (!writer) { alert('请先点右上角「连接 VibePad 接收棒」'); return false; }
+  await writer.write(new TextEncoder().encode(s + '\n'));
+  return true;
+}
+
+async function connectSerial() {
+  if (!('serial' in navigator)) return alert('请使用最新版 Chrome 或 Edge 浏览器打开！');
+  try {
+    port = await navigator.serial.requestPort();
+    await port.open({ baudRate: 115200 });
+    writer = port.writable.getWriter();
+    reader = port.readable.getReader();
+    document.getElementById('connSt').textContent = '已连接 VibePad';
+    document.getElementById('connSt').classList.add('ok');
+    readLoop();
+    await sendLine('GET');
+  } catch (e) { console.error(e); }
+}
+
+async function readLoop() {
+  let buf = '';
+  const dec = new TextDecoder();
+  while (reader) {
+    try {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value);
+      let nl;
+      while ((nl = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, nl).trim();
+        buf = buf.slice(nl + 1);
+        if (line.startsWith('{')) {
+          const d = JSON.parse(line);
+          if (d.win) layers[0] = d.win;
+          if (d.mac) layers[1] = d.mac;
+          if (d.briMode !== undefined) document.getElementById('briMode').value = d.briMode;
+          if (d.scrStep !== undefined) document.getElementById('scrStep').value = d.scrStep;
+          if (d.ver) document.getElementById('fwVer').textContent = d.ver;
+          selectSlot(curSlot);
+        }
+      }
+    } catch (e) { break; }
+  }
+}
+
+async function saveCurrentSlot() {
+  const mod = (document.getElementById('mCtrl').checked ? 1 : 0) |
+              (document.getElementById('mShift').checked ? 2 : 0) |
+              (document.getElementById('mAlt').checked ? 4 : 0) |
+              (document.getElementById('mWin').checked ? 8 : 0);
+  const key = parseInt(keySel.value, 10) || 0;
+  layers[curLayer][curSlot] = [mod, key];
+  renderBoard();
+  if (await sendLine(`SET ${curLayer} ${curSlot} ${mod} ${key}`)) alert('已写入接收棒并断电记忆！');
+}
+
+async function saveKnobCfg() {
+  const bm = document.getElementById('briMode').value;
+  const ss = document.getElementById('scrStep').value;
+  if (await sendLine(`CFG ${bm} ${ss}`)) alert('旋钮设置已保存！');
+}
+
+async function resetDefaults() {
+  if (await sendLine('RESET')) alert('已恢复 WIN/MAC 默认键位！');
+}
+
+async function syncBriToOled(v) { await sendLine(`BRI ${v}`); }
+
+async function checkCloudOta() {
+  const u = document.getElementById('otaUrl').value.trim() || './version.json';
+  document.getElementById('cloudVerSt').textContent = '检查中...';
+  try {
+    const d = await (await fetch(u + (u.includes('?') ? '&' : '?') + 't=' + Date.now())).json();
+    document.getElementById('cloudVerSt').textContent = '云端最新：' + (d.version || '-');
+    document.getElementById('otaDetail').innerHTML =
+      `<b>最新版本：${d.version || '-'}</b> · 构建时间：${d.builtAt || '-'}<br>更新说明：${d.notes || ''}`;
+    if (d.macropadUrl || d.url) document.getElementById('dlPad').href = d.macropadUrl || d.url;
+    if (d.dongleUrl) document.getElementById('dlRx').href = d.dongleUrl;
+    if (d.micUrl) document.getElementById('dlMic').href = d.micUrl;
+    document.getElementById('otaBtns').style.display = 'flex';
+  } catch (e) {
+    document.getElementById('cloudVerSt').textContent = '检查失败';
+    document.getElementById('otaDetail').textContent = '未能读取 version.json，部署到 Cloudflare Pages 后会自动加载。';
+  }
+}
+
+switchLayer(0);
+if (location.protocol.startsWith('http')) checkCloudOta();
+</script>
+</body>
+</html>
