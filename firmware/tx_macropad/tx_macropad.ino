@@ -378,7 +378,6 @@ void enterLowPowerSleep() {
 void enterSetupMode() {
   setupMode = true;
   setupWaitRel = true; // 等松开当前这次长按后，再重新计时长按退出，防止刚进去就立刻触发重启！
-  swDownMs = 0;
   esp_now_deinit();
   setCpuFrequencyMhz(160);
   rgbLedWrite(PIN_RGB, 0, 12, 24);
@@ -553,7 +552,7 @@ void loop() {
     web.handleClient();
     bool low = (digitalRead(PIN_ENC_SW) == LOW);
     if (setupWaitRel) {
-      if (!low) setupWaitRel = false;
+      if (!low) { setupWaitRel = false; swDownMs = 0; }
     } else if (low) {
       if (swDownMs == 0) swDownMs = now;
       else if (now - swDownMs > 2000) ESP.restart();
