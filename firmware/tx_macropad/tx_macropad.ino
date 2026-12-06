@@ -25,7 +25,7 @@
 #include <driver/gpio.h>
 #include "ota_config.h"
 
-const char*    FW_VER       = "v1.2.4";
+const char*    FW_VER       = "v1.2.5";
 const uint8_t  WIFI_CH      = 6;
 const uint16_t PAD_MAGIC    = 0xB66B;
 const uint16_t STATUS_MAGIC = 0xC77C;
@@ -433,173 +433,203 @@ void enterSetupMode() {
   web.on("/", HTTP_GET, []() {
     String curIp = (WiFi.status() == WL_CONNECTED) ? WiFi.localIP().toString() : WiFi.softAPIP().toString();
     String staState = (WiFi.status() == WL_CONNECTED) ? ("已连 " + wifiSsid) : "AP 热点模式";
-    String html = R"VPHTML(<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+    String html = R"VPHTML(<!doctype html><html lang="zh-CN" class="dark-theme"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>VibePad 无线后台</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#EAEAE6;--glass:rgba(255,255,255,.68);--glass2:rgba(255,255,255,.86);--recess:rgba(232,231,226,.64);--bd:rgba(24,24,22,.09);--bd2:rgba(24,24,22,.16);--rim:rgba(255,255,255,.9);--ink:#171715;--ink2:#4B4B46;--muted:#787770;--pri:#D94E1F;--pri-hv:#BE4016;--pri-s:rgba(217,78,31,.11);--ok:#15803D;--ok-s:rgba(21,128,61,.12);--sh:0 16px 36px -16px rgba(20,20,18,.15),0 2px 6px rgba(20,20,18,.04);--mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+:root,html.dark-theme{--bg:#111111;--card:#1F1F1F;--card2:rgba(255,255,255,.06);--card3:rgba(255,255,255,.10);--elev:#2B2B2B;--bd:rgba(255,255,255,.10);--bd2:rgba(255,255,255,.24);--ink:#FFFFFF;--ink2:rgba(255,255,255,.64);--muted:rgba(255,255,255,.42);--pri:#E55F2E;--pri-hv:#F06D3E;--pri-s:rgba(229,95,46,.15);--ok:#11C468;--ok-s:rgba(17,196,104,.15);--nav:linear-gradient(90deg,#1C365B 0%,#3950AE 53%,#713A7E 100%);--plinth:linear-gradient(180deg,rgba(239,241,255,.09) 0%,rgba(255,255,255,0) 100%);--seg-bg:#C9C9C9;--seg-tx:#111111;--mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+html.light-theme{--bg:#ECECEC;--card:#FFFFFF;--card2:rgba(0,0,0,.045);--card3:rgba(0,0,0,.085);--elev:#F4F4F5;--bd:rgba(0,0,0,.09);--bd2:rgba(0,0,0,.22);--ink:#111111;--ink2:rgba(0,0,0,.62);--muted:rgba(0,0,0,.42);--pri:#E55F2E;--pri-hv:#CE4E1F;--pri-s:rgba(229,95,46,.12);--ok:#0E9F54;--ok-s:rgba(14,159,84,.12);--nav:linear-gradient(90deg,#25477A 0%,#455FD1 53%,#7D418C 100%);--plinth:linear-gradient(180deg,#FFFFFF 0%,rgba(255,255,255,0) 100%);--seg-bg:#1F1F1F;--seg-tx:#FFFFFF}
 *{box-sizing:border-box}
-body{margin:0;min-height:100dvh;font-family:"Nunito","Noto Sans SC","HarmonyOS Sans SC","MiSans","PingFang SC",sans-serif;background-color:var(--bg);background-image:radial-gradient(960px 520px at 16% -12%,rgba(255,255,255,.88),transparent 64%),radial-gradient(760px 440px at 92% 8%,rgba(217,78,31,.06),transparent 60%);background-attachment:fixed;color:var(--ink);padding:16px 14px 40px;-webkit-font-smoothing:antialiased}
+body{margin:0;min-height:100dvh;font-family:"Nunito","Noto Sans SC","HarmonyOS Sans SC","MiSans","PingFang SC",sans-serif;font-variant-numeric:tabular-nums;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
 button,input{font-family:inherit;color:inherit}
-.wrap{max-width:560px;margin:0 auto}
-.lg{background:var(--glass);backdrop-filter:blur(22px) saturate(160%);-webkit-backdrop-filter:blur(22px) saturate(160%);border:1px solid var(--bd);box-shadow:inset 0 1px 0 var(--rim),var(--sh)}
-.top{display:flex;align-items:center;justify-content:space-between;gap:10px;border-radius:18px;padding:10px 12px 10px 14px;margin-bottom:14px}
-.brand{display:flex;align-items:center;gap:9px;min-width:0}
-.logo{width:26px;height:26px;border-radius:8px;background:var(--pri);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;flex-shrink:0;box-shadow:inset 0 1px 0 rgba(255,255,255,.32)}
-.btxt b{font-size:15px;font-weight:800;display:block;line-height:1.15}
-.btxt span{font-size:11.5px;color:var(--muted);font-family:var(--mono)}
-.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border-radius:14px;background:var(--recess);border:1px solid var(--bd);margin-bottom:14px}
-.tab{border:none;background:transparent;padding:9px 8px;border-radius:10px;font-size:13px;font-weight:700;color:var(--muted);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:.16s}
-.tab.active{background:var(--glass2);color:var(--ink);box-shadow:inset 0 1px 0 var(--rim),0 3px 10px -4px rgba(20,20,18,.12)}
-.ic{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
-.pane{display:none}.pane.active{display:block;animation:up .18s ease}
+button{cursor:pointer}
+.ic{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.shell{display:flex;min-height:100dvh;padding:16px;gap:16px;max-width:980px;margin:0 auto}
+.rail{width:206px;flex-shrink:0;background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:18px 12px 14px;display:flex;flex-direction:column}
+.wm{text-align:center;font-size:20px;font-weight:800;letter-spacing:-.03em;padding:2px 0 16px}
+.wm span{color:var(--pri)}
+.dev-box{padding:11px 12px;border-radius:11px;background:var(--card2);border:1px solid var(--bd);margin-bottom:14px}
+.dev-box b{display:block;font-size:12.5px}
+.dev-box span{display:block;font-size:11px;color:var(--ok);font-family:var(--mono);margin-top:3px}
+.navs{display:flex;flex-direction:column;gap:4px;flex:1}
+.nav{width:100%;height:40px;padding:0 12px;border-radius:10px;border:none;background:transparent;color:var(--ink2);font-size:13px;font-weight:700;display:flex;align-items:center;gap:10px;text-align:left;transition:.15s}
+.nav:hover{background:var(--card2);color:var(--ink)}
+.nav.active{background:var(--nav);color:#FFFFFF}
+.foot{padding-top:12px;border-top:1px solid var(--bd);display:flex;flex-direction:column;gap:6px}
+.ver{text-align:center;font-size:11px;color:var(--muted);font-family:var(--mono);padding-top:4px}
+.main{flex:1;min-width:0;display:flex;flex-direction:column;gap:14px}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 4px}
+.topbar h2{margin:0;font-size:20px;font-weight:800;letter-spacing:-.02em}
+.tools{display:flex;gap:8px;align-items:center}
+.rbtn{width:36px;height:36px;border-radius:999px;border:1px solid var(--bd);background:var(--card);color:var(--ink2);display:inline-flex;align-items:center;justify-content:center}
+.rbtn:hover{color:var(--ink);border-color:var(--bd2)}
+.pane{display:none}.pane.active{display:block;animation:up .16s ease}
 @keyframes up{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
-.card{border-radius:20px;padding:18px;margin-bottom:14px}
-.hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
-.hd h3{margin:0;font-size:15px;font-weight:800;display:flex;align-items:center;gap:7px}
-.tag{font-family:var(--mono);font-size:11px;font-weight:600;padding:3px 8px;border-radius:7px;background:var(--recess);color:var(--ink2);border:1px solid var(--bd)}
-.tag.ok{background:var(--ok-s);color:var(--ok);border-color:rgba(21,128,61,.24)}
-.tag.new{background:var(--pri-s);color:var(--pri);border-color:rgba(217,78,31,.24)}
-label{display:block;font-size:12px;font-weight:700;color:var(--ink2);margin:12px 0 6px}
-label:first-of-type{margin-top:4px}
-input[type=text],input[type=password]{width:100%;height:40px;padding:0 12px;border-radius:11px;border:1px solid var(--bd2);background:var(--glass2);font-size:13.5px;outline:none;transition:.15s}
-input:focus{border-color:var(--pri);box-shadow:0 0 0 3px var(--pri-s)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:20px}
+.plinth{border-radius:14px;background:var(--plinth);padding:18px;border:1px solid var(--bd);margin-bottom:14px}
+.vgrid{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.vnum{font-family:var(--mono);font-size:22px;font-weight:700}
+.tag{font-family:var(--mono);font-size:11px;font-weight:700;padding:3px 9px;border-radius:6px;background:var(--card2);color:var(--ink2);border:1px solid var(--bd)}
+.tag.ok{background:var(--ok-s);color:var(--ok);border-color:rgba(17,196,104,.3)}
+.tag.new{background:var(--pri-s);color:var(--pri);border-color:rgba(229,95,46,.35)}
+label{display:block;font-size:12px;font-weight:700;color:var(--ink2);margin:14px 0 6px}
+label:first-of-type{margin-top:0}
+input[type=text],input[type=password]{width:100%;height:42px;padding:0 13px;border-radius:10px;border:1px solid var(--bd2);background:var(--elev);font-size:13.5px;outline:none}
+input:focus{border-color:var(--pri)}
 .pw-wrap{position:relative}.pw-wrap input{padding-right:42px}
-.pw-eye{position:absolute;right:6px;top:5px;width:30px;height:30px;border:none;background:transparent;color:var(--muted);cursor:pointer;display:flex;align-items:center;justify-content:center;border-radius:8px}
-.pw-eye:hover{color:var(--ink);background:var(--recess)}
-.row{display:flex;gap:8px;align-items:center}
-.btn{height:40px;padding:0 15px;border-radius:11px;border:none;background:var(--pri);color:#fff;font-weight:700;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:.15s;white-space:nowrap}
+.pw-eye{position:absolute;right:6px;top:6px;width:30px;height:30px;border:none;background:transparent;color:var(--muted);display:flex;align-items:center;justify-content:center;border-radius:8px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.btn{height:40px;padding:0 20px;border-radius:999px;border:none;background:var(--pri);color:#fff;font-weight:700;font-size:13px;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:.15s;white-space:nowrap}
 .btn:hover{background:var(--pri-hv)}
-.btn:disabled{opacity:.55;cursor:not-allowed}
-.btn.sec{background:var(--glass2);color:var(--ink);border:1px solid var(--bd2)}
-.btn.sec:hover{border-color:var(--ink2)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn.sec{background:var(--card2);color:var(--ink);border:1px solid var(--bd)}
+.btn.sec:hover{border-color:var(--bd2);background:var(--card3)}
 .btn.ok{background:var(--ok)}
-.btn.sm{height:34px;padding:0 12px;font-size:12.5px;border-radius:9px}
-.btn.full{width:100%;margin-top:12px}
-.ver-box{padding:14px;border-radius:14px;background:var(--recess);border:1px solid var(--bd);margin-bottom:12px}
-.ver-grid{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
-.ver-num{font-family:var(--mono);font-size:18px;font-weight:700}
-.muted{font-size:12.5px;color:var(--muted);line-height:1.6}
-.prog{display:none;margin-top:12px}
-.prog.show{display:block}
-.pbar{height:8px;border-radius:99px;background:var(--recess);overflow:hidden;border:1px solid var(--bd)}
+.btn.sm{height:34px;padding:0 14px;font-size:12.5px}
+.muted{font-size:12.5px;color:var(--ink2);line-height:1.6}
+.prog{display:none;margin-top:14px}.prog.show{display:block}
+.pbar{height:8px;border-radius:99px;background:var(--card2);overflow:hidden;border:1px solid var(--bd)}
 .pfill{height:100%;width:0%;background:var(--pri);border-radius:99px;transition:width .18s}
 .ptxt{display:flex;justify-content:space-between;font-size:12px;color:var(--ink2);font-family:var(--mono);margin-top:6px}
-.wlist{margin-top:10px;display:grid;gap:6px;max-height:210px;overflow-y:auto}
-.witem{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:11px;background:var(--glass2);border:1px solid var(--bd);cursor:pointer;font-size:13px;transition:.14s}
+.wlist{margin:10px 0 4px;display:grid;gap:6px;max-height:220px;overflow-y:auto}
+.witem{display:flex;align-items:center;justify-content:space-between;padding:10px 13px;border-radius:10px;background:var(--card2);border:1px solid var(--bd);cursor:pointer;font-size:13px}
 .witem:hover{border-color:var(--pri);background:var(--pri-s)}
 .witem.cur{border-color:var(--ok);background:var(--ok-s)}
-.dropzone{border:1.5px dashed var(--bd2);border-radius:14px;padding:16px;text-align:center;background:var(--recess);cursor:pointer;transition:.16s;display:block}
+.dropzone{border:1.5px dashed var(--bd2);border-radius:12px;padding:18px;text-align:center;background:var(--card2);cursor:pointer;display:block}
 .dropzone:hover{border-color:var(--pri);background:var(--pri-s)}
 .dropzone input{display:none}
-details{margin-top:10px}
-summary{font-size:12.5px;font-weight:700;color:var(--muted);cursor:pointer;user-select:none;list-style:none;display:flex;align-items:center;gap:6px}
-.tip{margin-top:12px;padding:11px 13px;border-radius:12px;background:var(--recess);border:1px solid var(--bd);font-size:12px;color:var(--ink2);line-height:1.65}
-.tip code{font-family:var(--mono);background:var(--glass2);padding:1px 5px;border-radius:5px;border:1px solid var(--bd)}
-.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(14px);background:rgba(20,21,24,.92);color:#fff;padding:9px 16px;border-radius:999px;font-size:13px;font-weight:600;opacity:0;pointer-events:none;transition:.2s;z-index:99}
+details{margin-top:14px}
+summary{font-size:12.5px;font-weight:700;color:var(--muted);cursor:pointer;user-select:none}
+.tip{margin-top:14px;padding:12px 14px;border-radius:11px;background:var(--card2);border:1px solid var(--bd);font-size:12.5px;color:var(--ink2);line-height:1.65}
+.tip code{font-family:var(--mono);background:var(--elev);padding:1px 6px;border-radius:5px;border:1px solid var(--bd)}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(14px);background:#2B2B2B;color:#fff;padding:10px 18px;border-radius:12px;font-size:13px;font-weight:600;opacity:0;pointer-events:none;transition:.2s;z-index:99;border:1px solid rgba(255,255,255,.14)}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
-</style></head><body><div class="wrap">
+@media(max-width:740px){
+  .shell{flex-direction:column;padding:12px}
+  .rail{width:100%;padding:12px}
+  .wm{padding:0 0 10px}
+  .dev-box,.foot{display:none}
+  .navs{flex-direction:row}
+  .nav{justify-content:center;padding:0 8px}
+}
+</style></head><body><div class="shell">
 
-<div class="top lg">
-  <div class="brand">
-    <span class="logo">V</span>
-    <div class="btxt"><b>VibePad 无线后台</b><span>)VPHTML" + String(FW_VER) + "  " + curIp + R"VPHTML(</span></div>
+<aside class="rail">
+  <div class="wm">Vibe<span>Pad</span></div>
+  <div class="dev-box"><b>)VPHTML" + staState + R"VPHTML(</b><span>)VPHTML" + curIp + R"VPHTML(</span></div>
+  <nav class="navs">
+    <button class="nav active" data-t="ota" onclick="goTab('ota')"><svg class="ic" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>无线升级</button>
+    <button class="nav" data-t="wifi" onclick="goTab('wifi')"><svg class="ic" viewBox="0 0 24 24"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>Wi-Fi 配网</button>
+    <button class="nav" data-t="wol" onclick="goTab('wol')"><svg class="ic" viewBox="0 0 24 24"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>WOL 开机</button>
+  </nav>
+  <div class="foot">
+    <button class="nav" onclick="toggleTheme()"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>深浅色</button>
+    <div class="ver">Macropad )VPHTML" + String(FW_VER) + R"VPHTML(</div>
   </div>
-  <button class="btn sec sm" onclick="exitSetup()">回到键盘</button>
-</div>
+</aside>
 
-<div class="tabs">
-  <button class="tab active" data-t="ota" onclick="goTab('ota')"><svg class="ic" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>无线升级</button>
-  <button class="tab" data-t="wifi" onclick="goTab('wifi')"><svg class="ic" viewBox="0 0 24 24"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>Wi-Fi 配网</button>
-  <button class="tab" data-t="wol" onclick="goTab('wol')"><svg class="ic" viewBox="0 0 24 24"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>WOL 开机</button>
-</div>
+<main class="main">
+  <div class="topbar">
+    <h2 id="pageTitle">固件无线升级</h2>
+    <div class="tools">
+      <button class="rbtn" onclick="toggleTheme()" title="切换深浅色"><svg class="ic" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></button>
+      <button class="btn sec sm" onclick="exitSetup()">回到键盘模式</button>
+    </div>
+  </div>
 
-<!-- Tab 1: 无线 OTA -->
-<div class="pane active" id="p-ota">
-  <div class="card lg">
-    <div class="hd"><h3>云端在线升级</h3><span class="tag" id="otaBadge">检查中</span></div>
-    <div class="ver-box">
-      <div class="ver-grid">
-        <div><div class="muted">当前固件</div><div class="ver-num">)VPHTML" + String(FW_VER) + R"VPHTML(</div></div>
-        <div style="text-align:right"><div class="muted">云端最新</div><div class="ver-num" id="cloudVer">--</div></div>
+  <!-- Tab 1: 无线 OTA -->
+  <div class="pane active" id="p-ota">
+    <div class="card">
+      <div class="plinth">
+        <div class="vgrid">
+          <div><div class="muted">当前固件</div><div class="vnum">)VPHTML" + String(FW_VER) + R"VPHTML(</div></div>
+          <span class="tag" id="otaBadge">检查中</span>
+          <div style="text-align:right"><div class="muted">云端最新</div><div class="vnum" id="cloudVer">--</div></div>
+        </div>
+        <div class="muted" id="otaNote">正在自动查询云端版本...</div>
       </div>
-      <div class="muted" id="otaNote">正在自动查询云端版本...</div>
-    </div>
-    <div class="row">
-      <button id="otaGo" class="btn ok" style="flex:1;display:none" onclick="startCloudOta()">一键云端无线升级</button>
-      <button class="btn sec" style="flex:1" onclick="checkCloud()">重新检查</button>
-    </div>
-    <div class="prog" id="otaProg">
-      <div class="pbar"><div class="pfill" id="otaFill"></div></div>
-      <div class="ptxt"><span id="otaStep">准备传输</span><span id="otaPct">0%</span></div>
-    </div>
-    <details>
-      <summary>高级设置与本地 .bin 手动升级</summary>
-      <label>云端 version.json 地址</label>
       <div class="row">
-        <input type="text" id="otaUrl" value=")VPHTML" + otaUrl + R"VPHTML(" placeholder="https://your-domain.example/version.json">
-        <button class="btn sec sm" onclick="saveFields({ota:gid('otaUrl').value.trim()},false)">保存</button>
+        <button id="otaGo" class="btn ok" style="flex:1;display:none" onclick="startCloudOta()">一键云端无线升级</button>
+        <button class="btn sec" style="flex:1" onclick="checkCloud()">重新检查</button>
       </div>
-      <label>本地 .bin 固件上传</label>
-      <label class="dropzone" id="dz">
-        <input type="file" id="binFile" accept=".bin" onchange="uploadLocalBin(this.files[0])">
-        <div style="font-weight:700;font-size:13px">点击选择本地 tx_macropad.bin</div>
-        <div class="muted" style="margin-top:2px">选中后即刻推送升级，进度与屏幕同步</div>
-      </label>
-    </details>
+      <div class="prog" id="otaProg">
+        <div class="pbar"><div class="pfill" id="otaFill"></div></div>
+        <div class="ptxt"><span id="otaStep">准备传输</span><span id="otaPct">0%</span></div>
+      </div>
+      <details>
+        <summary>高级地址与本地 .bin 手动升级</summary>
+        <label>云端 version.json 地址</label>
+        <div class="row">
+          <input type="text" id="otaUrl" value=")VPHTML" + otaUrl + R"VPHTML(" placeholder="https://your-domain.example/version.json" style="flex:1">
+          <button class="btn sec sm" onclick="saveFields({ota:gid('otaUrl').value.trim()},false)">保存</button>
+        </div>
+        <label>本地 .bin 固件上传</label>
+        <label class="dropzone">
+          <input type="file" id="binFile" accept=".bin" onchange="uploadLocalBin(this.files[0])">
+          <div style="font-weight:700;font-size:13.5px">点击选择本地 tx_macropad.bin</div>
+          <div class="muted" style="margin-top:3px">选中后即刻推送升级，进度与屏幕同步</div>
+        </label>
+      </details>
+    </div>
   </div>
-</div>
 
-<!-- Tab 2: Wi-Fi 配网 -->
-<div class="pane" id="p-wifi">
-  <div class="card lg">
-    <div class="hd"><h3>2.4G Wi-Fi 连接</h3><span class="tag">)VPHTML" + staState + R"VPHTML(</span></div>
-    <div class="row" style="margin-bottom:8px">
-      <button class="btn sec sm" style="flex:1" id="scanBtn" onclick="scanWifi()">扫描附近 2.4G Wi-Fi</button>
-    </div>
-    <div id="wList" class="wlist"></div>
-    <label>Wi-Fi 名称 (SSID)</label>
-    <input type="text" id="ssid" value=")VPHTML" + wifiSsid + R"VPHTML(" placeholder="点上方扫描直接选择，或手动输入">
-    <label>Wi-Fi 密码</label>
-    <div class="pw-wrap">
-      <input type="password" id="pass" value=")VPHTML" + wifiPass + R"VPHTML(" placeholder="输入 Wi-Fi 密码">
-      <button type="button" class="pw-eye" onclick="togglePw()" aria-label="显示密码"><svg class="ic" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
-    </div>
-    <div class="row" style="margin-top:14px">
-      <button class="btn" style="flex:1" onclick="saveFields({ssid:gid('ssid').value.trim(),pass:gid('pass').value},true)">保存并重启连网</button>
+  <!-- Tab 2: Wi-Fi 配网 -->
+  <div class="pane" id="p-wifi">
+    <div class="card">
+      <div class="row" style="justify-content:space-between;margin-bottom:8px">
+        <span class="tag">)VPHTML" + staState + R"VPHTML(</span>
+        <button class="btn sec sm" id="scanBtn" onclick="scanWifi()">扫描 2.4G Wi-Fi</button>
+      </div>
+      <div id="wList" class="wlist"></div>
+      <label>Wi-Fi 名称 (SSID)</label>
+      <input type="text" id="ssid" value=")VPHTML" + wifiSsid + R"VPHTML(" placeholder="点上方扫描直接选择，或手动输入">
+      <label>Wi-Fi 密码</label>
+      <div class="pw-wrap">
+        <input type="password" id="pass" value=")VPHTML" + wifiPass + R"VPHTML(" placeholder="输入 Wi-Fi 密码">
+        <button type="button" class="pw-eye" onclick="togglePw()" aria-label="显示密码"><svg class="ic" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
+      </div>
+      <div class="row" style="margin-top:16px">
+        <button class="btn" style="flex:1" onclick="saveFields({ssid:gid('ssid').value.trim(),pass:gid('pass').value},true)">保存并重启连网</button>
+      </div>
     </div>
   </div>
-</div>
 
-<!-- Tab 3: WOL 远程开机 -->
-<div class="pane" id="p-wol">
-  <div class="card lg">
-    <div class="hd"><h3>局域网 WOL 隔空开机</h3><span class="tag">ACTION 右旋 180°</span></div>
-    <label>目标电脑有线网卡 MAC 地址</label>
-    <input type="text" id="mac" value=")VPHTML" + wolMacStr + R"VPHTML(" placeholder="AA:BB:CC:DD:EE:FF" oninput="fmtMac(this)" style="font-family:var(--mono);letter-spacing:.04em">
-    <div class="row" style="margin-top:12px">
-      <button class="btn" style="flex:1" onclick="saveFields({mac:gid('mac').value.trim()},false)">保存 MAC</button>
-      <button class="btn sec" style="flex:1" onclick="testWol()">立即测试发送</button>
-    </div>
-    <div class="tip">
-      <b>如何查看电脑 MAC 地址：</b><br>
-      Windows 打开终端输入 <code>ipconfig /all</code>，找到有线网卡的「物理地址」填入即可（支持横杠或冒号，自动格式化）。主板 BIOS 需开启 Wake on LAN。
+  <!-- Tab 3: WOL 远程开机 -->
+  <div class="pane" id="p-wol">
+    <div class="card">
+      <label>目标电脑有线网卡 MAC 地址（ACTION 右旋 180° 触发）</label>
+      <input type="text" id="mac" value=")VPHTML" + wolMacStr + R"VPHTML(" placeholder="AA:BB:CC:DD:EE:FF" oninput="fmtMac(this)" style="font-family:var(--mono);letter-spacing:.05em">
+      <div class="row" style="margin-top:14px">
+        <button class="btn" style="flex:1" onclick="saveFields({mac:gid('mac').value.trim()},false)">保存 MAC</button>
+        <button class="btn sec" style="flex:1" onclick="testWol()">立即测试发送</button>
+      </div>
+      <div class="tip">
+        <b>查看电脑 MAC 地址：</b>Windows 终端输入 <code>ipconfig /all</code>，复制有线网卡「物理地址」粘贴即可（支持横杠或冒号，自动格式化）。主板 BIOS 需开启 Wake on LAN。
+      </div>
     </div>
   </div>
-</div>
+</main>
 
 </div><div class="toast" id="toast"></div>
 <script>
 const CUR_VER=')VPHTML" + String(FW_VER) + R"VPHTML(';
 const CUR_SSID=')VPHTML" + escJsonStr(wifiSsid) + R"VPHTML(';
+const TITLES={ota:'固件无线升级',wifi:'2.4G Wi-Fi 配网',wol:'WOL 局域网开机'};
 const gid=id=>document.getElementById(id);
 let binUrl='';
 
+function toggleTheme(){
+  const l=document.documentElement.classList.toggle('light-theme');
+  document.documentElement.classList.toggle('dark-theme',!l);
+  localStorage.setItem('vp_l_theme',l?'light':'dark');
+}
+if(localStorage.getItem('vp_l_theme')==='light'){document.documentElement.classList.remove('dark-theme');document.documentElement.classList.add('light-theme');}
 function toast(m){const t=gid('toast');t.textContent=m;t.classList.add('show');clearTimeout(window._t);window._t=setTimeout(()=>t.classList.remove('show'),2400);}
 function goTab(k){
   document.querySelectorAll('.pane').forEach(e=>e.classList.toggle('active',e.id==='p-'+k));
-  document.querySelectorAll('.tab').forEach(e=>e.classList.toggle('active',e.dataset.t===k));
+  document.querySelectorAll('.nav[data-t]').forEach(e=>e.classList.toggle('active',e.dataset.t===k));
+  gid('pageTitle').textContent=TITLES[k]||'无线后台';
   if(k==='wifi'&&!gid('wList').children.length) scanWifi();
 }
 function togglePw(){const i=gid('pass');i.type=i.type==='password'?'text':'password';}
@@ -608,34 +638,25 @@ function fmtMac(el){
   let out=v.match(/.{1,2}/g);
   el.value=out?out.join(':'):v;
 }
-
 async function saveFields(obj,reboot){
   const p=new URLSearchParams();
   Object.entries(obj).forEach(([k,v])=>p.append(k,v));
   if(reboot) p.append('reboot','1');
   try{
     const r=await fetch('/api/save',{method:'POST',body:p});
-    if(r.ok) toast(reboot?'已保存，键盘正在重启...':'已保存生效');
-    else toast('保存失败');
+    toast(r.ok?(reboot?'已保存，键盘正在重启...':'已保存生效'):'保存失败');
   }catch(e){toast('请求失败：'+e.message);}
 }
-
 async function testWol(){
   const mac=gid('mac').value.trim();
   if(mac.length<17) return toast('请先输入完整的 12 位 MAC 地址');
   await saveFields({mac},false);
   try{
     const r=await fetch('/api/wol',{method:'POST'});
-    const txt=await r.text();
-    toast(r.ok?'已向局域网广播 WOL 魔术包':txt);
+    toast(r.ok?'已向局域网广播 WOL 魔术包':await r.text());
   }catch(e){toast('发送失败：'+e.message);}
 }
-
-async function exitSetup(){
-  toast('正在重启回到无线键盘模式...');
-  fetch('/api/exit',{method:'POST'}).catch(()=>{});
-}
-
+async function exitSetup(){toast('正在重启回到无线键盘模式...');fetch('/api/exit',{method:'POST'}).catch(()=>{});}
 async function scanWifi(){
   const btn=gid('scanBtn'),listEl=gid('wList');
   btn.disabled=true;btn.textContent='扫描中...';
@@ -648,13 +669,11 @@ async function scanWifi(){
       return `<div class="witem${cur}" onclick="pickWifi('${w.s.replace(/'/g,"\\'")}')"><b>${w.s}${cur?' (当前)':''}</b><span class="tag">${sig} ${w.r}dBm</span></div>`;
     }).join(''):'<div class="muted">未搜到 2.4G Wi-Fi</div>';
   }catch(e){listEl.innerHTML='<div class="muted">扫描失败，请重试</div>';}
-  btn.disabled=false;btn.textContent='重新扫描 2.4G Wi-Fi';
+  btn.disabled=false;btn.textContent='重新扫描';
 }
 function pickWifi(s){gid('ssid').value=s;gid('pass').focus();toast('已选择 '+s);}
-
 async function checkCloud(){
-  const u=gid('otaUrl').value.trim();
-  const b=gid('otaBadge');
+  const u=gid('otaUrl').value.trim(),b=gid('otaBadge');
   if(!u){b.textContent='未配置地址';gid('otaNote').textContent='请在下方高级设置填入 version.json 地址';return;}
   b.className='tag';b.textContent='检查中';
   try{
@@ -668,11 +687,10 @@ async function checkCloud(){
     gid('otaGo').style.display=binUrl?'inline-flex':'none';
     gid('otaGo').textContent=hasNew?('一键升级到 '+d.version):('重新刷入 '+d.version);
   }catch(e){
-    b.className='tag';b.textContent='离线 / 无法连接';
+    b.className='tag';b.textContent='离线';
     gid('otaNote').textContent='若当前为 AP 热点模式，请先切到「Wi-Fi 配网」连上家里网络。';
   }
 }
-
 function pushBlob(blob){
   return new Promise((res,rej)=>{
     const prog=gid('otaProg'),fill=gid('otaFill'),step=gid('otaStep'),pct=gid('otaPct');
@@ -680,21 +698,12 @@ function pushBlob(blob){
     const fd=new FormData();fd.append('fw',blob,'tx_macropad.bin');
     const xhr=new XMLHttpRequest();
     xhr.open('POST','/ota?size='+blob.size);
-    xhr.upload.onprogress=e=>{
-      if(e.lengthComputable){
-        const p=Math.round(e.loaded*100/e.total);
-        fill.style.width=p+'%';pct.textContent=p+'%';
-      }
-    };
-    xhr.onload=()=>{
-      if(xhr.status===200){fill.style.width='100%';pct.textContent='100%';step.textContent='升级完成，键盘正在重启';res();}
-      else rej(new Error(xhr.responseText||'HTTP '+xhr.status));
-    };
+    xhr.upload.onprogress=e=>{if(e.lengthComputable){const p=Math.round(e.loaded*100/e.total);fill.style.width=p+'%';pct.textContent=p+'%';}};
+    xhr.onload=()=>{if(xhr.status===200){fill.style.width='100%';pct.textContent='100%';step.textContent='升级完成，键盘正在重启';res();}else rej(new Error(xhr.responseText||'HTTP '+xhr.status));};
     xhr.onerror=()=>rej(new Error('传输中断'));
     xhr.send(fd);
   });
 }
-
 async function startCloudOta(){
   if(!binUrl) return;
   const btn=gid('otaGo');btn.disabled=true;
@@ -702,18 +711,11 @@ async function startCloudOta(){
   try{
     const resp=await fetch(binUrl+'?t='+Date.now());
     if(!resp.ok) throw new Error('HTTP '+resp.status);
-    const blob=await resp.blob();
-    await pushBlob(blob);
+    await pushBlob(await resp.blob());
     toast('升级完成，即将重启回到无线模式');
   }catch(e){toast('升级失败：'+e.message);btn.disabled=false;}
 }
-
-async function uploadLocalBin(f){
-  if(!f) return;
-  try{await pushBlob(f);toast('本地固件升级完成，正在重启');}
-  catch(e){toast('上传失败：'+e.message);}
-}
-
+async function uploadLocalBin(f){if(!f) return;try{await pushBlob(f);toast('本地固件升级完成，正在重启');}catch(e){toast('上传失败：'+e.message);}}
 checkCloud();
 </script></body></html>)VPHTML";
     web.send(200, "text/html", html);
