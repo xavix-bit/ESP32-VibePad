@@ -23,7 +23,7 @@
 #include "USBHIDConsumerControl.h"
 #include "USBHIDMouse.h"
 
-const char*    FW_VER          = "v1.2.2";
+const char*    FW_VER          = "v1.2.3";
 const uint8_t  WIFI_CH         = 6;
 const uint16_t PKT_MAGIC       = 0xA55A;
 const uint16_t PAD_MAGIC       = 0xB66B;
