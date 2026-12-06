@@ -414,7 +414,7 @@ input[type=range]{accent-color:var(--brand);width:210px;cursor:pointer}
 
     <div class="rail-foot">
       <button type="button" class="nav-item" onclick="toggleTheme()"><svg class="ic"><use href="#i-sun"/></svg>切换深浅色</button>
-      <div class="ver-foot" id="fwVer">Launcher V1.2.9</div>
+      <div class="ver-foot" id="fwVer">Launcher V1.3.0</div>
     </div>
   </aside>
 
@@ -567,10 +567,10 @@ input[type=range]{accent-color:var(--brand);width:210px;cursor:pointer}
           <div class="cfg-row">
             <div>
               <div class="cfg-k">Windows 亮度控制模式</div>
-              <div class="cfg-d">Windows 外接显示器配合 VibePadBright.exe 使用 Ctrl+Alt+Shift+方向键上/下 硬件调光</div>
+              <div class="cfg-d">Windows 外接显示器配合 VibePadBright.exe 直连串口硬件调光并回传真实亮度到 OLED（网页改键前在托盘点暂停即可）</div>
             </div>
             <select id="briMode" onchange="saveKnobCfg()">
-              <option value="0">外接显示器：Ctrl + Alt + Shift + 上 / 下</option>
+              <option value="0">外接显示器：VibePadBright 串口硬件调光</option>
               <option value="1">笔记本内置屏：原生 USB HID 亮度键</option>
             </select>
           </div>

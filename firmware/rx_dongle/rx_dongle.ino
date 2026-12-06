@@ -23,7 +23,7 @@
 #include "USBHIDConsumerControl.h"
 #include "USBHIDMouse.h"
 
-const char*    FW_VER          = "v1.2.9";
+const char*    FW_VER          = "v1.3.0";
 const uint8_t  WIFI_CH         = 6;
 const uint16_t PKT_MAGIC       = 0xA55A;
 const uint16_t PAD_MAGIC       = 0xB66B;
@@ -207,13 +207,8 @@ void processPadEvents() {
           Consumer.press(cw ? 0x006F : 0x0070);
           Consumer.release();
         } else {
-          // Windows 外接屏调光：使用标准方向键 Ctrl+Alt+Shift+Up/Down，对接 VibePadBright.exe
-          Keyboard.press(KEY_LEFT_CTRL);
-          Keyboard.press(KEY_LEFT_ALT);
-          Keyboard.press(KEY_LEFT_SHIFT);
-          Keyboard.press(cw ? KEY_UP_ARROW : KEY_DOWN_ARROW);
-          delay(35);
-          Keyboard.releaseAll();
+          // Windows 外接屏调光：直接通过 USBSerial 发 BRI+/BRI- 给 VibePadBright.exe (0 热键冲突 + 真实亮度回传 OLED)
+          USBSerial.println(cw ? "BRI+" : "BRI-");
         }
       }
     }
