@@ -207,12 +207,18 @@ module top_case_raw() {
             cylinder(d = ec11_hole_d, h = top_deck_t + 2 * eps);
     }
 
-    // 下伸定位止口：直接从实体顶板 z_deck_bot 一体生根向下延伸到 -(ring_h + 1.8)，100% 实心贴合绝不悬空！
+    // 下伸定位止口：上半段 (0..z_deck_bot) 与外侧壁 100% 实心融合零细缝，下半段伸出 (-(ring_h+1.8)..0) 缩 0.25mm 顺滑卡入中框与底壳！
+    translate([0, 0, -eps])
+        difference() {
+            rounded_box(inner_w + 0.4, inner_d + 0.4, z_deck_bot + 2 * eps, max(0.5, corner_r - wall_t + 0.2));
+            translate([0, 0, -eps])
+                rounded_box(inner_w - 2.9, inner_d - 2.9, z_deck_bot + 4 * eps, max(0.5, corner_r - wall_t - 1.45));
+        }
     translate([0, 0, -(ring_h + 1.8)])
         difference() {
-            rounded_box(inner_w - 0.5, inner_d - 0.5, z_deck_bot + ring_h + 1.8 + eps, max(0.5, corner_r - wall_t - 0.25));
+            rounded_box(inner_w - 0.5, inner_d - 0.5, ring_h + 1.8 + 0.4, max(0.5, corner_r - wall_t - 0.25));
             translate([0, 0, -eps])
-                rounded_box(inner_w - 2.9, inner_d - 2.9, z_deck_bot + ring_h + 1.8 + 3 * eps, max(0.5, corner_r - wall_t - 1.45));
+                rounded_box(inner_w - 2.9, inner_d - 2.9, ring_h + 1.8 + 1.0, max(0.5, corner_r - wall_t - 1.45));
         }
 
     // 内侧 OLED 限位筋

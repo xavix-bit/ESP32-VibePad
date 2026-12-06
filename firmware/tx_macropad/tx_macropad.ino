@@ -25,7 +25,7 @@
 #include <driver/gpio.h>
 #include "ota_config.h"
 
-const char*    FW_VER       = "v1.1.0";
+const char*    FW_VER       = "v1.1.1";
 const uint8_t  WIFI_CH      = 6;
 const uint16_t PAD_MAGIC    = 0xB66B;
 const uint16_t STATUS_MAGIC = 0xC77C;
@@ -276,8 +276,8 @@ void onStatusRecv(const esp_now_recv_info_t *info, const uint8_t *data, int len)
 
 void initEspNow() {
   WiFi.mode(WIFI_STA);
-  WiFi.disconnect(true);
-  WiFi.setTxPower(WIFI_POWER_8_5dBm);
+  WiFi.disconnect(false); // ⚠️ 千万不能传 true，传 true 会把 Wi-Fi 射频直接关掉导致 ESP-NOW 发不出包！
+  WiFi.setTxPower(WIFI_POWER_11dBm);
   esp_wifi_set_promiscuous(true);
   esp_wifi_set_channel(WIFI_CH, WIFI_SECOND_CHAN_NONE);
   esp_wifi_set_promiscuous(false);
