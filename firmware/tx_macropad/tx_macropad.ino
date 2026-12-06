@@ -25,7 +25,7 @@
 #include <driver/gpio.h>
 #include "ota_config.h"
 
-const char*    FW_VER       = "v1.2.1";
+const char*    FW_VER       = "v1.2.2";
 const uint8_t  WIFI_CH      = 6;
 const uint16_t PAD_MAGIC    = 0xB66B;
 const uint16_t STATUS_MAGIC = 0xC77C;
@@ -427,14 +427,14 @@ void enterSetupMode() {
     String html = R"VPHTML(<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>VibePad 无线设置与云端 OTA</title>
 <style>
-:root{--bg:linear-gradient(135deg,#EEF2FF 0%,#FFFFFF 52%,#FFF1EB 100%);--glass:rgba(255,255,255,.72);--bd:rgba(255,255,255,.65);--sub:rgba(244,244,245,.7);--ink:#11181C;--muted:#71717A;--pri:#E05A2B;--pri-s:rgba(224,90,43,.13);--ok:#17C964;--sh:0 4px 20px rgba(17,24,28,.06)}
-*{box-sizing:border-box}body{margin:0;min-height:100vh;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif;background:var(--bg);color:var(--ink);padding:20px 14px}
-.wrap{max-width:540px;margin:0 auto}
-.top{display:flex;align-items:center;justify-content:space-between;background:var(--glass);backdrop-filter:blur(16px);border:1px solid var(--bd);border-radius:999px;padding:8px 16px;margin-bottom:16px;box-shadow:var(--sh)}
-.brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:15px}
-.bar{width:4px;height:18px;border-radius:99px;background:var(--pri)}
-.pill{font-family:monospace;font-size:11px;padding:3px 9px;border-radius:99px;background:var(--pri-s);color:var(--pri);font-weight:700}
-.card{background:var(--glass);backdrop-filter:blur(14px);border:1px solid var(--bd);border-radius:16px;padding:18px;margin-bottom:14px;box-shadow:var(--sh)}
+:root{--bg:#EAEAE6;--glass:rgba(255,255,255,.68);--bd:rgba(24,24,22,.09);--rim:rgba(255,255,255,.88);--ink:#171715;--muted:#787770;--pri:#D94E1F;--pri-s:rgba(217,78,31,.10);--ok:#15803D;--sh:0 14px 32px -14px rgba(20,20,18,.14),0 2px 5px rgba(20,20,18,.04)}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI","PingFang SC",sans-serif;background-color:var(--bg);background-image:radial-gradient(900px 500px at 20% -10%,rgba(255,255,255,.85),transparent 65%);color:var(--ink);padding:20px 14px}
+.wrap{max-width:520px;margin:0 auto}
+.top{display:flex;align-items:center;justify-content:space-between;background:var(--glass);backdrop-filter:blur(22px) saturate(160%);border:1px solid var(--bd);border-radius:16px;padding:10px 16px;margin-bottom:16px;box-shadow:inset 0 1px 0 var(--rim),var(--sh)}
+.brand{display:flex;align-items:center;gap:9px;font-weight:700;font-size:15px}
+.bar{width:9px;height:9px;border-radius:50%;background:var(--pri);box-shadow:0 0 0 3px var(--pri-s)}
+.pill{font-family:monospace;font-size:11px;padding:3px 8px;border-radius:7px;background:rgba(232,231,226,.7);color:var(--muted);border:1px solid var(--bd);font-weight:600}
+.card{background:var(--glass);backdrop-filter:blur(22px) saturate(160%);border:1px solid var(--bd);border-radius:20px;padding:18px;margin-bottom:14px;box-shadow:inset 0 1px 0 var(--rim),var(--sh)}
 .hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
 .hd h3{margin:0;font-size:15px;display:flex;align-items:center;gap:7px}
 .ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;color:var(--pri)}
@@ -457,7 +457,7 @@ input:focus{border-color:var(--pri)}
 <div class="card">
   <div class="hd"><h3><svg class="ic" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>云端在线 OTA 升级</h3><span class="muted">浏览器极速代拉</span></div>
   <label>云端 version.json 地址</label>
-  <div class="row"><input id="otaUrl" value=")VPHTML" + otaUrl + R"VPHTML(" placeholder="https://vibepad.imxbx.tech/version.json"><button class="btn" style="flex-shrink:0" onclick="checkCloud()">检查更新</button></div>
+  <div class="row"><input id="otaUrl" value=")VPHTML" + otaUrl + R"VPHTML(" placeholder="https://your-domain.example/version.json"><button class="btn" style="flex-shrink:0" onclick="checkCloud()">检查更新</button></div>
   <div id="otaBox" class="muted" style="margin-top:8px">点击「检查更新」查看云端最新固件，浏览器自动拉取后局域网秒推升级。</div>
   <button id="otaGo" class="btn ok full" style="display:none" onclick="startCloudOta()">一键开始云端无线升级</button>
 </div>
@@ -473,7 +473,7 @@ input:focus{border-color:var(--pri)}
     <label>电脑有线网卡 MAC 地址（ACTION 右旋 180° WOL 开机）</label>
     <input name="mac" value=")VPHTML" + wolMacStr + R"VPHTML(" placeholder="例如 AA:BB:CC:DD:EE:FF">
     <label>保存云端 OTA 地址</label>
-    <input name="ota" value=")VPHTML" + otaUrl + R"VPHTML(" placeholder="https://vibepad.imxbx.tech/version.json">
+    <input name="ota" value=")VPHTML" + otaUrl + R"VPHTML(" placeholder="https://your-domain.example/version.json">
     <button class="btn full" type="submit">保存设置并回到无线模式</button>
   </form>
 </div>

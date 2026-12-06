@@ -2,317 +2,453 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<title>VibePad 控制台</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>VibePad Studio</title>
 <style>
 :root{
-  --bg-grad:linear-gradient(135deg,#EEF2FF 0%,#FFFFFF 50%,#FFF1EB 100%);
-  --glass:rgba(255,255,255,.66);
-  --glass-hv:rgba(255,255,255,.84);
-  --glass-bd:rgba(255,255,255,.6);
-  --sub-bg:rgba(244,244,245,.66);
-  --ink:#11181C;
-  --muted:#71717A;
-  --pri:#E05A2B;
-  --pri-vivid:#C84618;
-  --pri-soft:rgba(224,90,43,.13);
-  --pri-200:#FBD5C6;
-  --sec:#3B82F6;
-  --ok:#17C964;
-  --track:rgba(0,0,0,.07);
-  --shadow:0 2px 14px rgba(17,24,28,.05),0 0 1px rgba(17,24,28,.08);
-  --shadow-pri:0 6px 20px rgba(224,90,43,.24);
-  --r-sm:8px;--r-md:12px;--r-lg:16px;--r-full:999px;
+  --canvas:#EAEAE6;
+  --canvas-glow:radial-gradient(1200px 600px at 15% -10%,rgba(255,255,255,.85),transparent 65%),radial-gradient(900px 500px at 90% 10%,rgba(217,78,31,.06),transparent 60%);
+  --glass:rgba(255,255,255,.64);
+  --glass-strong:rgba(255,255,255,.82);
+  --glass-recess:rgba(232,231,226,.62);
+  --rim:rgba(255,255,255,.88);
+  --border:rgba(24,24,22,.085);
+  --border-strong:rgba(24,24,22,.15);
+  --ink:#171715;
+  --ink-2:#4B4B46;
+  --muted:#787770;
+  --accent:#D94E1F;
+  --accent-hv:#BE4016;
+  --accent-soft:rgba(217,78,31,.10);
+  --accent-ring:rgba(217,78,31,.24);
+  --ok:#15803D;
+  --ok-soft:rgba(21,128,61,.11);
+  --shadow-lg:0 18px 40px -18px rgba(20,20,18,.16),0 2px 6px rgba(20,20,18,.04);
+  --shadow-sm:0 4px 12px -4px rgba(20,20,18,.10),0 1px 2px rgba(20,20,18,.04);
+  --chassis:#DFDDD6;
+  --chassis-bd:#CECBC2;
+  --key-bg:linear-gradient(180deg,#FFFFFF 0%,#F5F4F0 100%);
+  --key-accent-bg:linear-gradient(180deg,#E55D2E 0%,#CE481B 100%);
   --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
 }
 html.dark{
-  --bg-grad:linear-gradient(135deg,#0f172a 0%,#18181b 52%,#1f1512 100%);
-  --glass:rgba(24,24,27,.62);
-  --glass-hv:rgba(32,32,38,.78);
-  --glass-bd:rgba(255,255,255,.10);
-  --sub-bg:rgba(39,39,42,.58);
-  --ink:#F4F4F5;
-  --muted:#A1A1AA;
-  --pri-soft:rgba(224,90,43,.18);
-  --track:rgba(255,255,255,.08);
-  --shadow:0 4px 20px rgba(0,0,0,.35),0 0 1px rgba(255,255,255,.08);
+  --canvas:#111214;
+  --canvas-glow:radial-gradient(1100px 600px at 12% -10%,rgba(255,255,255,.05),transparent 62%),radial-gradient(900px 500px at 90% 8%,rgba(217,78,31,.08),transparent 60%);
+  --glass:rgba(28,30,34,.66);
+  --glass-strong:rgba(38,40,46,.82);
+  --glass-recess:rgba(18,19,22,.68);
+  --rim:rgba(255,255,255,.11);
+  --border:rgba(255,255,255,.085);
+  --border-strong:rgba(255,255,255,.16);
+  --ink:#F3F3F1;
+  --ink-2:#C6C6C0;
+  --muted:#8E8E87;
+  --accent:#EC6334;
+  --accent-hv:#F57549;
+  --accent-soft:rgba(236,99,52,.15);
+  --accent-ring:rgba(236,99,52,.28);
+  --ok:#34D399;
+  --ok-soft:rgba(52,211,153,.14);
+  --shadow-lg:0 22px 48px -16px rgba(0,0,0,.55),0 2px 8px rgba(0,0,0,.25);
+  --shadow-sm:0 4px 14px -4px rgba(0,0,0,.4);
+  --chassis:#1E2024;
+  --chassis-bd:#2E3138;
+  --key-bg:linear-gradient(180deg,#2C2F36 0%,#23262C 100%);
+  --key-accent-bg:linear-gradient(180deg,#E85D2F 0%,#C9461B 100%);
 }
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;min-height:100vh;font-family:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg-grad);background-attachment:fixed}
-.ic{width:16px;height:16px;display:inline-block;vertical-align:middle;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-.ic-lg{width:20px;height:20px}.ic-pri{color:var(--pri)}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100dvh;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter","Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background-color:var(--canvas);background-image:var(--canvas-glow);background-attachment:fixed;color:var(--ink);-webkit-font-smoothing:antialiased}
+button,select,input{font-family:inherit;color:inherit}
+button{touch-action:manipulation}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ic{width:16px;height:16px;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round}
 
-/* 柔雾环境光斑 (Argon / LuCI 拟态质感) */
-.orbs{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
-.orb{position:absolute;border-radius:50%;filter:blur(95px);opacity:.44}
-.orb1{width:440px;height:440px;top:-120px;left:-90px;background:#FBD5C6}
-.orb2{width:380px;height:380px;top:-80px;right:-80px;background:#BFDBFE}
-.orb3{width:500px;height:500px;bottom:-170px;left:22%;background:#FED7AA;opacity:.3}
-html.dark .orb{opacity:.16}
+/* 液态毛玻璃容器基础材质（克制、通透、带顶部微高光） */
+.lg{
+  background:var(--glass);
+  backdrop-filter:blur(22px) saturate(160%);
+  -webkit-backdrop-filter:blur(22px) saturate(160%);
+  border:1px solid var(--border);
+  box-shadow:inset 0 1px 0 var(--rim),var(--shadow-lg);
+}
 
-.shell{position:relative;z-index:1;display:flex;min-height:100vh}
-.sidebar{width:246px;flex-shrink:0;padding:18px 16px;display:flex;flex-direction:column;position:sticky;top:0;height:100vh}
-.brand{display:flex;align-items:center;gap:10px;padding:12px 10px 24px}
-.brand-bar{width:4px;height:22px;border-radius:var(--r-full);background:linear-gradient(180deg,var(--pri),var(--pri-vivid))}
-.brand-title{font-size:20px;font-weight:800;letter-spacing:-.3px}
-.brand-ver{font-family:var(--mono);font-size:11px;padding:2px 8px;border-radius:var(--r-full);background:var(--pri-soft);color:var(--pri);font-weight:700}
+.app{max-width:1120px;margin:0 auto;padding:18px 20px 44px}
 
-.nav-list{display:flex;flex-direction:column;gap:6px;flex:1}
-.nav-item{display:flex;align-items:center;gap:11px;height:42px;padding:0 14px;border-radius:var(--r-md);color:var(--muted);font-size:14px;font-weight:600;cursor:pointer;transition:.18s;border:none;background:transparent;width:100%;text-align:left}
-.nav-item:hover{background:var(--sub-bg);color:var(--ink);transform:translateX(3px)}
-.nav-item.active{background:var(--pri-soft);color:var(--pri);transform:translateX(3px)}
-.nav-dot{margin-left:auto;width:12px;height:6px;border-radius:var(--r-full);background:var(--pri-200);transition:.18s}
-.nav-item.active .nav-dot{background:var(--pri)}
+/* 顶部悬浮液态玻璃导航栏 */
+.nav{
+  position:sticky;top:14px;z-index:40;
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:8px 10px 8px 16px;border-radius:18px;margin-bottom:20px;
+}
+.brand{display:flex;align-items:center;gap:10px}
+.brand-mark{width:10px;height:10px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.brand-name{font-size:15px;font-weight:700;letter-spacing:-.02em}
+.ver-tag{font-family:var(--mono);font-size:11px;color:var(--muted);padding:2px 7px;border-radius:6px;background:var(--glass-recess);border:1px solid var(--border)}
 
-.side-foot{display:flex;flex-direction:column;gap:8px;padding-top:12px}
-.pill-btn{height:38px;border-radius:var(--r-full);border:1px solid var(--glass-bd);background:var(--glass);backdrop-filter:blur(10px);color:var(--ink);font-size:13px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px;transition:.18s}
-.pill-btn:hover{background:var(--glass-hv)}
+.nav-tabs{display:inline-flex;padding:3px;border-radius:12px;background:var(--glass-recess);border:1px solid var(--border);gap:2px}
+.nav-tab{border:none;background:transparent;color:var(--muted);padding:7px 14px;border-radius:9px;font-size:13px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:background .18s,color .18s}
+.nav-tab:hover{color:var(--ink)}
+.nav-tab.active{background:var(--glass-strong);color:var(--ink);box-shadow:inset 0 1px 0 var(--rim),var(--shadow-sm)}
 
-.main{flex:1;min-width:0;padding:12px 20px 36px;max-width:1040px;margin:0 auto;width:100%}
-.topbar{position:sticky;top:10px;z-index:20;height:46px;border-radius:var(--r-full);background:var(--glass);backdrop-filter:blur(16px);border:1px solid var(--glass-bd);box-shadow:var(--shadow);display:flex;align-items:center;justify-content:space-between;padding:0 16px;margin-bottom:16px}
-.top-left{display:flex;align-items:center;gap:10px}
-.top-title{font-size:15px;font-weight:700}
-.online-pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-family:var(--mono);color:var(--muted);background:var(--sub-bg);padding:4px 10px;border-radius:var(--r-full)}
-.dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
-.dot.ok{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+.nav-right{display:flex;align-items:center;gap:8px}
+.conn-btn{
+  height:36px;padding:0 13px;border-radius:11px;border:1px solid var(--border);
+  background:var(--glass-strong);color:var(--ink);font-size:13px;font-weight:600;
+  cursor:pointer;display:inline-flex;align-items:center;gap:7px;transition:.18s;
+  box-shadow:inset 0 1px 0 var(--rim),var(--shadow-sm);
+}
+.conn-btn:hover{border-color:var(--border-strong)}
+.conn-btn.connected{border-color:rgba(21,128,61,.3);background:var(--ok-soft);color:var(--ok)}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--muted)}
+.conn-btn.connected .dot{background:var(--ok);box-shadow:0 0 0 3px var(--ok-soft)}
+.icon-btn{
+  width:36px;height:36px;border-radius:11px;border:1px solid var(--border);
+  background:var(--glass-strong);color:var(--ink-2);cursor:pointer;
+  display:inline-flex;align-items:center;justify-content:center;transition:.16s;
+}
+.icon-btn:hover{color:var(--ink);border-color:var(--border-strong)}
 
-.card{background:var(--glass);backdrop-filter:blur(14px);border:1px solid var(--glass-bd);border-radius:var(--r-lg);padding:18px;box-shadow:var(--shadow);margin-bottom:14px;transition:.2s}
-.card:hover{background:var(--glass-hv)}
-.card-hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;gap:8px;flex-wrap:wrap}
-.card-hd h3{margin:0;font-size:15px;font-weight:700;display:flex;align-items:center;gap:8px}
-.sub-box{background:var(--sub-bg);border-radius:var(--r-md);padding:12px 14px}
-.bento{display:grid;grid-template-columns:1fr 1.6fr;gap:14px;margin-bottom:14px}
-.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.metric{background:var(--sub-bg);border-radius:var(--r-md);padding:12px 14px}
-.metric .k{font-size:11px;color:var(--muted);margin-bottom:4px}
-.metric .v{font-size:16px;font-weight:700;font-family:var(--mono)}
-.mono{font-family:var(--mono)}.muted{color:var(--muted);font-size:12px}
-.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.view{display:none}.view.active{display:block;animation:reveal .2s ease}
+@keyframes reveal{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 
-.btn{background:var(--pri);color:#fff;border:none;padding:8px 15px;border-radius:var(--r-md);font-weight:600;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:.16s;text-decoration:none}
-.btn:hover{filter:brightness(1.06);box-shadow:var(--shadow-pri)}
-.btn.sec{background:var(--glass);color:var(--ink);border:1px solid var(--glass-bd)}
-.btn.sec:hover{background:var(--glass-hv);box-shadow:none}
-.btn.ok{background:var(--ok)}
+/* 主工作台：左 62% 硬件实物面板 + 右 38% 实时侧边检查器 */
+.studio{display:grid;grid-template-columns:1.55fr 1fr;gap:18px;align-items:start}
+.panel{border-radius:22px;padding:20px}
+.panel-hd{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:16px;flex-wrap:wrap}
+.panel-title{margin:0;font-size:15px;font-weight:700;letter-spacing:-.01em;display:flex;align-items:center;gap:8px}
+.sub{font-size:12px;color:var(--muted)}
 
-.seg{display:inline-flex;background:var(--sub-bg);padding:3px;border-radius:var(--r-md);gap:3px}
-.seg button{border:none;background:transparent;padding:6px 14px;border-radius:9px;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer;transition:.15s}
-.seg button.active{background:var(--glass-hv);color:var(--pri);box-shadow:0 2px 6px rgba(0,0,0,.07)}
+/* OS 双系统切换胶囊 */
+.os-seg{display:inline-flex;padding:3px;border-radius:11px;background:var(--glass-recess);border:1px solid var(--border);gap:2px}
+.os-seg button{border:none;background:transparent;padding:6px 13px;border-radius:8px;font-size:12.5px;font-weight:600;color:var(--muted);cursor:pointer;transition:.16s}
+.os-seg button.active{background:var(--glass-strong);color:var(--ink);box-shadow:inset 0 1px 0 var(--rim),var(--shadow-sm)}
 
-/* 博朗风可视化宏键盘面板 */
-.pad-board{background:var(--sub-bg);border:1px solid var(--glass-bd);border-radius:18px;padding:16px;display:grid;gap:12px}
-.top-row{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:10px;align-items:stretch}
-.oled-sim{background:#0f1317;color:#dcf4ff;border-radius:12px;padding:12px 14px;font-family:var(--mono);font-size:12px;border:2px solid #272c33;display:flex;flex-direction:column;justify-content:space-between}
-.knob-slot,.keycap{background:var(--glass-hv);border:2px solid transparent;border-radius:12px;padding:11px 12px;cursor:pointer;transition:.15s;box-shadow:var(--shadow)}
-.knob-slot:hover,.keycap:hover{transform:translateY(-1px)}
-.knob-slot.active,.keycap.active{border-color:var(--pri);box-shadow:0 0 0 3px var(--pri-soft)}
-.keys{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
-.keycap.accent{background:var(--pri-soft)}
-.k-id{font-size:11px;color:var(--muted);font-family:var(--mono)}
-.k-name{font-weight:700;font-size:14px;margin:2px 0}
-.k-bind{font-size:12px;color:var(--pri);font-family:var(--mono)}
+/* 实物质感博朗风键盘底盘 */
+.chassis{
+  background:var(--chassis);
+  border:1px solid var(--chassis-bd);
+  border-radius:20px;padding:18px;
+  box-shadow:inset 0 2px 3px rgba(255,255,255,.35),inset 0 -3px 8px rgba(0,0,0,.06);
+}
+.hw-top{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:10px;margin-bottom:14px}
+.oled-screen{
+  background:#0D1014;color:#CFE8F3;border-radius:12px;padding:12px 13px;
+  font-family:var(--mono);border:2px solid #252930;
+  box-shadow:inset 0 2px 10px rgba(0,0,0,.7);
+  display:flex;flex-direction:column;justify-content:space-between;min-height:82px;
+}
+.oled-row{display:flex;justify-content:space-between;align-items:center;font-size:11px;opacity:.85}
+.oled-badge{background:#CFE8F3;color:#0D1014;padding:1px 5px;border-radius:3px;font-weight:700;font-size:10px}
+.oled-main{font-size:14px;font-weight:700;color:#FFFFFF;letter-spacing:.03em;margin-top:8px}
 
-select,input[type=text],input[type=password]{padding:8px 11px;border:1px solid var(--track);border-radius:10px;background:var(--glass-hv);color:var(--ink);font-size:13px;outline:none}
-.chk{display:inline-flex;align-items:center;gap:5px;padding:7px 11px;background:var(--glass-hv);border:1px solid var(--track);border-radius:10px;font-size:13px;cursor:pointer}
-.view{display:none;animation:fade .18s ease}.view.active{display:block}
-@keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
-.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(16px);background:rgba(17,24,28,.92);color:#fff;padding:9px 18px;border-radius:99px;font-size:13px;font-weight:600;opacity:0;pointer-events:none;transition:.2s;z-index:99}
+.slot-card{
+  background:var(--key-bg);border:1.5px solid var(--border);border-radius:13px;
+  padding:11px 12px;cursor:pointer;text-align:left;transition:transform .14s,border-color .16s,box-shadow .16s;
+  box-shadow:inset 0 1px 0 var(--rim),var(--shadow-sm);
+}
+.slot-card:hover{transform:translateY(-1px);border-color:var(--border-strong)}
+.slot-card:active{transform:translateY(1px)}
+.slot-card.active{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-ring),var(--shadow-sm)}
+.slot-meta{font-family:var(--mono);font-size:10.5px;color:var(--muted);letter-spacing:.02em}
+.slot-title{font-size:13.5px;font-weight:700;margin:3px 0 4px}
+.slot-bind{font-family:var(--mono);font-size:11.5px;color:var(--accent);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.key-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.keycap{min-height:84px;display:flex;flex-direction:column;justify-content:space-between}
+.keycap.is-orange{background:var(--key-accent-bg);border-color:rgba(0,0,0,.12);color:#fff}
+.keycap.is-orange .slot-meta{color:rgba(255,255,255,.78)}
+.keycap.is-orange .slot-bind{color:#FFF4EE}
+.keycap.is-orange.active{box-shadow:0 0 0 3px var(--accent-ring),inset 0 0 0 1.5px rgba(255,255,255,.85)}
+
+/* 右侧实时检查器 */
+.recorder{
+  width:100%;min-height:66px;border-radius:14px;border:1.5px dashed var(--border-strong);
+  background:var(--glass-recess);cursor:pointer;padding:12px 14px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+  transition:.18s;margin-bottom:14px;
+}
+.recorder:hover{border-color:var(--accent);background:var(--accent-soft)}
+.recorder.listening{border-style:solid;border-color:var(--accent);background:var(--accent-soft);box-shadow:0 0 0 4px var(--accent-ring)}
+.rec-keys{font-family:var(--mono);font-size:17px;font-weight:700;color:var(--ink)}
+.rec-hint{font-size:12px;color:var(--muted)}
+
+.sec-lbl{font-size:11.5px;font-weight:600;color:var(--muted);letter-spacing:.02em;margin:14px 0 8px}
+.presets{display:flex;flex-wrap:wrap;gap:6px}
+.preset{
+  border:1px solid var(--border);background:var(--glass-strong);color:var(--ink-2);
+  padding:6px 10px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;transition:.14s;
+}
+.preset:hover{border-color:var(--accent);color:var(--accent)}
+
+.mod-row{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px}
+.mod-btn{
+  height:36px;border-radius:9px;border:1px solid var(--border);background:var(--glass-strong);
+  font-size:12.5px;font-weight:600;color:var(--ink-2);cursor:pointer;transition:.14s;
+}
+.mod-btn.on{background:var(--accent);border-color:var(--accent);color:#fff}
+
+.field-row{display:flex;gap:8px;align-items:center}
+select,input[type=text]{
+  height:38px;padding:0 11px;border-radius:10px;border:1px solid var(--border-strong);
+  background:var(--glass-strong);font-size:13px;outline:none;flex:1;min-width:0;
+}
+.btn{
+  height:38px;padding:0 15px;border-radius:10px;border:none;background:var(--accent);color:#fff;
+  font-size:13px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  text-decoration:none;transition:.16s;white-space:nowrap;
+}
+.btn:hover{background:var(--accent-hv)}
+.btn.sec{background:var(--glass-strong);color:var(--ink);border:1px solid var(--border-strong)}
+.btn.sec:hover{border-color:var(--ink-2)}
+
+/* 旋钮与亮度页 */
+.mode-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:18px}
+.mode-card{padding:14px 15px;border-radius:15px;background:var(--glass-recess);border:1px solid var(--border)}
+.mode-card h4{margin:0 0 4px;font-size:13.5px;display:flex;align-items:center;gap:6px}
+.mode-card p{margin:0;font-size:12px;color:var(--muted);line-height:1.55}
+.setting-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:13px 0;border-top:1px solid var(--border);flex-wrap:wrap}
+.setting-row:first-child{border-top:none;padding-top:0}
+.setting-k{font-size:13.5px;font-weight:600}
+.setting-d{font-size:12px;color:var(--muted);margin-top:2px}
+input[type=range]{accent-color:var(--accent);width:200px;cursor:pointer}
+
+/* OTA 固件列表 */
+.fw-list{display:grid;gap:10px;margin-top:14px}
+.fw-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 15px;border-radius:14px;background:var(--glass-recess);border:1px solid var(--border);flex-wrap:wrap}
+.fw-meta b{font-size:13.5px;display:block}
+.fw-meta span{font-size:12px;color:var(--muted)}
+
+.toast{
+  position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(14px);
+  background:rgba(20,21,24,.92);color:#fff;padding:9px 16px;border-radius:999px;
+  font-size:13px;font-weight:600;opacity:0;pointer-events:none;transition:.2s;z-index:90;
+  backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.12);
+}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
-.m-tabbar{display:none}
-@media(max-width:768px){
-  .sidebar{display:none}.bento,.grid-2,.top-row{grid-template-columns:1fr}.keys{grid-template-columns:repeat(2,1fr)}
-  .main{padding:10px 12px 84px}
-  .m-tabbar{display:flex;position:fixed;bottom:0;left:0;right:0;height:62px;background:var(--glass-hv);backdrop-filter:blur(18px);border-top:1px solid var(--glass-bd);z-index:30;justify-content:space-around;align-items:center}
-  .m-tab{border:none;background:transparent;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:600;cursor:pointer}
-  .m-tab.active{color:var(--pri)}
+
+@media(max-width:900px){
+  .studio{grid-template-columns:1fr}
+  .mode-cards{grid-template-columns:1fr}
 }
+@media(max-width:640px){
+  .app{padding:12px 12px 32px}
+  .nav{flex-wrap:wrap;padding:10px 12px}
+  .hw-top{grid-template-columns:1fr}
+  .key-grid{grid-template-columns:repeat(2,1fr)}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-<!-- 纯矢量 SVG 图标精灵表（零 Emoji） -->
 <svg style="display:none" xmlns="http://www.w3.org/2000/svg">
-  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></symbol>
-  <symbol id="i-kbd" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><line x1="6" y1="8" x2="6.01" y2="8"/><line x1="10" y1="8" x2="10.01" y2="8"/><line x1="14" y1="8" x2="14.01" y2="8"/><line x1="18" y1="8" x2="18.01" y2="8"/><line x1="7" y1="16" x2="17" y2="16"/></symbol>
-  <symbol id="i-knob" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="12" y1="12" x2="16" y2="8"/></symbol>
-  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></symbol>
-  <symbol id="i-usb" viewBox="0 0 24 24"><circle cx="10" cy="7" r="1"/><circle cx="4" cy="20" r="1"/><path d="M4.7 19.3 19 5"/><path d="m21 3-3 1 2 2Z"/><path d="M9.26 7.68 5 12l2 5"/><path d="m10 14 5 2 3.5-3.5"/></symbol>
+  <symbol id="i-kbd" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2.5"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M7 15h10"/></symbol>
+  <symbol id="i-knob" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 12l4-4"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></symbol>
   <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></symbol>
-  <symbol id="i-refresh" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></symbol>
-  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/></symbol>
-  <symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></symbol>
-  <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></symbol>
+  <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></symbol>
+  <symbol id="i-dl" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6"/><path d="M10 14L21 3"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
 </svg>
 
-<div class="orbs"><div class="orb orb1"></div><div class="orb orb2"></div><div class="orb orb3"></div></div>
-
-<div class="shell">
-  <aside class="sidebar">
+<div class="app">
+  <!-- 顶部液态玻璃导航栏 -->
+  <header class="nav lg">
     <div class="brand">
-      <div class="brand-bar"></div>
-      <span class="brand-title">VibePad</span>
-      <span class="brand-ver" id="sideVer">v1.2.0</span>
+      <span class="brand-mark"></span>
+      <span class="brand-name">VibePad</span>
+      <span class="ver-tag" id="fwVer">v1.2.2</span>
     </div>
-    <nav class="nav-list">
-      <button class="nav-item active" data-v="home" onclick="go('home')"><svg class="ic"><use href="#i-home"/></svg>概览状态<span class="nav-dot"></span></button>
-      <button class="nav-item" data-v="keys" onclick="go('keys')"><svg class="ic"><use href="#i-kbd"/></svg>双系统键位<span class="nav-dot"></span></button>
-      <button class="nav-item" data-v="knob" onclick="go('knob')"><svg class="ic"><use href="#i-knob"/></svg>旋钮与亮度<span class="nav-dot"></span></button>
-      <button class="nav-item" data-v="ota" onclick="go('ota')"><svg class="ic"><use href="#i-cloud"/></svg>云端 OTA<span class="nav-dot"></span></button>
+
+    <nav class="nav-tabs" role="tablist">
+      <button class="nav-tab active" data-v="keys" onclick="go('keys')"><svg class="ic"><use href="#i-kbd"/></svg>按键映射</button>
+      <button class="nav-tab" data-v="knob" onclick="go('knob')"><svg class="ic"><use href="#i-knob"/></svg>旋钮与亮度</button>
+      <button class="nav-tab" data-v="ota" onclick="go('ota')"><svg class="ic"><use href="#i-cloud"/></svg>云端固件</button>
     </nav>
-    <div class="side-foot">
-      <button class="pill-btn" onclick="connectSerial()"><svg class="ic ic-pri"><use href="#i-usb"/></svg><span id="sideConn">连接接收棒</span></button>
-      <button class="pill-btn" onclick="toggleTheme()"><svg class="ic"><use href="#i-moon"/></svg>深浅色主题</button>
+
+    <div class="nav-right">
+      <button class="conn-btn" id="connBtn" onclick="connectSerial()">
+        <span class="dot"></span>
+        <span id="connTxt">连接接收棒</span>
+      </button>
+      <button class="icon-btn" onclick="resetDefaults()" aria-label="恢复出厂默认键位" title="恢复默认键位"><svg class="ic"><use href="#i-reset"/></svg></button>
+      <button class="icon-btn" onclick="toggleTheme()" aria-label="切换深浅色主题" title="切换深浅色"><svg class="ic"><use href="#i-moon"/></svg></button>
     </div>
-  </aside>
+  </header>
 
-  <main class="main">
-    <header class="topbar">
-      <div class="top-left">
-        <span class="top-title" id="pageTitle">概览状态</span>
-        <span class="online-pill"><span class="dot" id="connDot"></span><span id="connSt">未连接接收棒</span></span>
-      </div>
-      <div class="row">
-        <button class="btn" style="padding:6px 13px;font-size:12px" onclick="connectSerial()"><svg class="ic"><use href="#i-usb"/></svg>连接 USB</button>
-        <button class="btn sec" style="padding:6px 11px;font-size:12px" onclick="resetDefaults()"><svg class="ic"><use href="#i-refresh"/></svg>恢复默认</button>
-      </div>
-    </header>
+  <!-- 视图 1：直达式硬件键位工作台 -->
+  <section class="view active" id="v-keys">
+    <div class="studio">
+      <div class="panel lg">
+        <div class="panel-hd">
+          <h2 class="panel-title">硬件布局</h2>
+          <div class="os-seg" role="tablist">
+            <button class="active" id="tabWin" onclick="switchLayer(0)">Windows</button>
+            <button id="tabMac" onclick="switchLayer(1)">macOS</button>
+          </div>
+        </div>
 
-    <!-- 1. 概览 -->
-    <section class="view active" id="v-home">
-      <div class="bento">
-        <div class="card">
-          <div class="card-hd"><h3><svg class="ic ic-pri"><use href="#i-usb"/></svg>VibePad 2.4G Hub</h3><span class="muted mono" id="fwVer">v1.2.0</span></div>
-          <div class="sub-box">
-            <div class="muted" style="line-height:1.8">
-              一拖二无线桌面中枢：同时接管 <b>无线迷你麦</b> 与 <b>WIN / MAC 双系统 AI 宏键盘</b>。所有自定义键位均保存在接收棒本地 NVS 闪存，断网插任何电脑即插即用。
+        <div class="chassis">
+          <div class="hw-top">
+            <div class="oled-screen">
+              <div class="oled-row">
+                <span class="oled-badge" id="oledOs">WIN</span>
+                <span>[ACTION]</span>
+              </div>
+              <div class="oled-main" id="oledPreview">VOICE MIC</div>
             </div>
+            <button type="button" class="slot-card" id="slot-8" onclick="selectSlot(8)">
+              <div class="slot-meta">左旋 180°</div>
+              <div class="slot-title">反向手势</div>
+              <div class="slot-bind" id="bind-8">Win + L</div>
+            </button>
+            <button type="button" class="slot-card" id="slot-9" onclick="selectSlot(9)">
+              <div class="slot-meta">右旋 180°</div>
+              <div class="slot-title">正向手势</div>
+              <div class="slot-bind" id="bind-9">WOL 开机</div>
+            </button>
           </div>
-          <div class="row" style="margin-top:12px">
-            <button class="btn" onclick="go('keys')"><svg class="ic"><use href="#i-kbd"/></svg>自定义键位</button>
-            <button class="btn sec" onclick="go('ota')"><svg class="ic"><use href="#i-cloud"/></svg>检查云端固件</button>
-          </div>
+          <div class="key-grid" id="keyGrid"></div>
         </div>
-        <div class="card">
-          <div class="card-hd"><h3><svg class="ic ic-pri"><use href="#i-knob"/></svg>硬件快捷操作速查</h3></div>
-          <div class="grid-2">
-            <div class="metric"><div class="k">短按旋钮</div><div class="v" style="font-size:13px">SCROLL / BRIGHT / ACTION</div></div>
-            <div class="metric"><div class="k">双击旋钮</div><div class="v" style="font-size:13px">秒切 WIN / MAC 层</div></div>
-            <div class="metric"><div class="k">ACTION 左右旋 180°</div><div class="v" style="font-size:13px">锁屏 / WOL 隔空开机</div></div>
-            <div class="metric"><div class="k">长按旋钮 2 秒</div><div class="v" style="font-size:13px">进 Wi-Fi 设置与无线 OTA</div></div>
-          </div>
-        </div>
-      </div>
-    </section>
 
-    <!-- 2. WIN / MAC 双系统键位 -->
-    <section class="view" id="v-keys">
-      <div class="card">
-        <div class="card-hd">
-          <div class="seg">
-            <button class="active" id="tabWin" onclick="switchLayer(0)">Windows 键位层</button>
-            <button id="tabMac" onclick="switchLayer(1)">macOS 键位层 (Cmd)</button>
-          </div>
-          <span class="muted">Deskflow 跨屏时双击旋钮即可同步切换</span>
-        </div>
-        <div class="pad-board">
-          <div class="top-row">
-            <div class="oled-sim">
-              <div id="oledTop">WIN &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; [ACTION]</div>
-              <div style="font-size:14px;color:#fff;margin-top:6px">&lt;&lt; LOCK / WOL &gt;&gt;</div>
-            </div>
-            <div class="knob-slot" id="slot-8" onclick="selectSlot(8)">
-              <div class="k-id">ACTION · 左旋 180°</div>
-              <div class="k-name">多功能左旋</div>
-              <div class="k-bind" id="bind-8">Win + L</div>
-            </div>
-            <div class="knob-slot" id="slot-9" onclick="selectSlot(9)">
-              <div class="k-id">ACTION · 右旋 180°</div>
-              <div class="k-name">多功能右旋</div>
-              <div class="k-bind" id="bind-9">WOL 隔空开机</div>
-            </div>
-          </div>
-          <div class="keys" id="keyGrid"></div>
+        <div class="sub" style="margin-top:12px">
+          键盘端 <b>双击旋钮</b> 即刻在 Windows 与 macOS 两套配置之间切换，所有设置存入接收棒本地 NVS，断网可用。
         </div>
       </div>
 
-      <div class="card">
-        <div class="card-hd">
-          <h3><svg class="ic ic-pri"><use href="#i-kbd"/></svg><span id="editTitle">编辑 [WIN]：KEY 1 · 语音麦</span></h3>
-          <button class="btn sec" id="recBtn" onclick="toggleRecord()">点击按键盘录制快捷键</button>
+      <!-- 右侧即时检查器：点一下直接录、自动保存 -->
+      <aside class="panel lg">
+        <div class="panel-hd" style="margin-bottom:12px">
+          <h2 class="panel-title" id="editTitle">KEY 1 · 语音麦</h2>
+          <span class="ver-tag" id="editLayerTag">WIN</span>
         </div>
-        <div class="row" style="margin-bottom:10px">
-          <label class="chk"><input type="checkbox" id="mCtrl"> <span id="lCtrl">Ctrl</span></label>
-          <label class="chk"><input type="checkbox" id="mShift"> <span id="lShift">Shift</span></label>
-          <label class="chk"><input type="checkbox" id="mAlt"> <span id="lAlt">Alt</span></label>
-          <label class="chk"><input type="checkbox" id="mWin"> <span id="lWin">Win</span></label>
-          <select id="keySel"></select>
-          <button class="btn" onclick="saveCurrentSlot()">写入接收棒</button>
-        </div>
-        <div class="muted">提示：macOS 层下左旋 180° 默认发 Ctrl+Cmd+Q 原生锁屏；右旋 180° 留空则由宏键盘直接发局域网 WOL 魔术包开机。</div>
-      </div>
-    </section>
 
-    <!-- 3. 旋钮与亮度 -->
-    <section class="view" id="v-knob">
-      <div class="card">
-        <div class="card-hd"><h3><svg class="ic ic-pri"><use href="#i-sun"/></svg>滚轮与显示器亮度模式</h3></div>
-        <div class="row" style="margin-bottom:12px">
-          <span class="muted" style="font-weight:600">Windows 亮度方式：</span>
-          <select id="briMode">
-            <option value="0">外接显示器推荐：Ctrl+Alt+F14/F15（配 Twinkle Tray）</option>
-            <option value="1">笔记本自带屏：原生 USB HID 亮度键</option>
-          </select>
-          <span class="muted" style="font-weight:600">滚轮步长：</span>
-          <select id="scrStep">
-            <option value="1">1（精细）</option><option value="2" selected>2（适中）</option>
-            <option value="3">3（较快）</option><option value="4">4（极速）</option>
-          </select>
-          <button class="btn" onclick="saveKnobCfg()">保存设置</button>
+        <button type="button" class="recorder" id="recBox" onclick="toggleRecord()">
+          <span class="rec-keys" id="recDisplay">Win + H</span>
+          <span class="rec-hint" id="recHint">点击此处，直接在键盘上按下目标快捷键（自动保存）</span>
+        </button>
+
+        <div class="sec-lbl">常用快捷预设（点选即写入）</div>
+        <div class="presets" id="presetBar"></div>
+
+        <div class="sec-lbl">手动微调组合键</div>
+        <div class="mod-row">
+          <button type="button" class="mod-btn" id="mCtrl" onclick="toggleMod(1)">Ctrl</button>
+          <button type="button" class="mod-btn" id="mShift" onclick="toggleMod(2)">Shift</button>
+          <button type="button" class="mod-btn" id="mAlt" onclick="toggleMod(4)">Alt</button>
+          <button type="button" class="mod-btn" id="mWin" onclick="toggleMod(8)">Win</button>
         </div>
-        <div class="sub-box">
-          <div class="row">
-            <span style="font-size:13px;font-weight:600">双向同步 OLED 亮度进度条：</span>
-            <input type="range" id="syncBri" min="0" max="100" value="70" oninput="document.getElementById('syncBriTxt').textContent=this.value+'%'" onchange="syncBriToOled(this.value)">
-            <span class="mono" id="syncBriTxt">70%</span>
+        <div class="field-row">
+          <select id="keySel" onchange="applyManual(false)"></select>
+          <button type="button" class="btn" onclick="applyManual(true)">写入</button>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- 视图 2：旋钮与亮度 -->
+  <section class="view" id="v-knob">
+    <div class="panel lg">
+      <div class="panel-hd">
+        <h2 class="panel-title"><svg class="ic"><use href="#i-knob"/></svg>旋钮三档逻辑</h2>
+        <span class="sub">短按旋钮循环切换 · 长按 2 秒进 Wi-Fi / OTA 设置</span>
+      </div>
+
+      <div class="mode-cards">
+        <div class="mode-card">
+          <h4><svg class="ic"><use href="#i-knob"/></svg>1. SCROLL 滚轮</h4>
+          <p>左右拧平滑滚动网页、长文档与代码编辑器，支持下方自定义步长。</p>
+        </div>
+        <div class="mode-card">
+          <h4><svg class="ic"><use href="#i-sun"/></svg>2. BRIGHT 亮度</h4>
+          <p>OLED 实时显示百分比进度条；macOS 自动原生生效，Windows 可对接 Twinkle Tray 控外接屏。</p>
+        </div>
+        <div class="mode-card">
+          <h4><svg class="ic"><use href="#i-lock"/></svg>3. ACTION 180°</h4>
+          <p>带进度条防误触：左旋半圈默认锁屏，右旋半圈默认发局域网 WOL 魔术包隔空开机。</p>
+        </div>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-k">Windows 亮度控制方式</div>
+          <div class="setting-d">外接显示器推荐配微软商店免费开源的 Twinkle Tray，绑定 Ctrl+Alt+F14 / F15</div>
+        </div>
+        <select id="briMode" style="max-width:300px" onchange="saveKnobCfg()">
+          <option value="0">外接显示器：Ctrl + Alt + F14 / F15</option>
+          <option value="1">笔记本内置屏：原生 USB HID 亮度键</option>
+        </select>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-k">滚轮滚动速度</div>
+          <div class="setting-d">调节 SCROLL 模式下每格旋钮的滚动行数</div>
+        </div>
+        <select id="scrStep" style="max-width:180px" onchange="saveKnobCfg()">
+          <option value="1">1 · 精细</option>
+          <option value="2" selected>2 · 适中</option>
+          <option value="3">3 · 较快</option>
+          <option value="4">4 · 极速</option>
+        </select>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-k">双向同步 OLED 亮度显示</div>
+          <div class="setting-d">键盘切到 BRIGHT 档后拖动滑块，通过 2.4G ESP-NOW 实时更新屏幕百分比</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px">
+          <input type="range" id="syncBri" min="0" max="100" value="70" oninput="$('syncBriTxt').textContent=this.value+'%'" onchange="syncBriToOled(this.value)">
+          <span class="ver-tag" id="syncBriTxt" style="min-width:44px;text-align:center">70%</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 视图 3：云端 OTA -->
+  <section class="view" id="v-ota">
+    <div class="panel lg">
+      <div class="panel-hd">
+        <h2 class="panel-title"><svg class="ic"><use href="#i-cloud"/></svg>云端固件中心</h2>
+        <span class="ver-tag" id="cloudVerSt">准备就绪</span>
+      </div>
+
+      <div class="field-row" style="margin-bottom:12px">
+        <input type="text" id="otaUrl" value="./version.json" placeholder="https://your-domain.example/version.json">
+        <button type="button" class="btn" onclick="checkCloudOta()">检查更新</button>
+      </div>
+      <div class="sub" id="otaDetail">每次推送代码由 GitHub Actions 自动编译三套固件并发布至此。</div>
+
+      <div class="fw-list" id="otaList" style="display:none">
+        <div class="fw-item">
+          <div class="fw-meta"><b>宏键盘发射端 · tx_macropad</b><span>长按旋钮 2 秒进 SETUP 模式后，打开设备局域网 IP 即可无线升级</span></div>
+          <div style="display:flex;gap:8px">
+            <a class="btn" href="http://vibepad.local" target="_blank"><svg class="ic"><use href="#i-ext"/></svg>打开无线 OTA</a>
+            <a class="btn sec" id="dlPad" href="#" download><svg class="ic"><use href="#i-dl"/></svg>.bin</a>
           </div>
-          <div class="muted" style="margin-top:6px">切到 BRIGHT 档后拖动滑块，接收棒会通过 2.4G ESP-NOW 反向同步到宏键盘 OLED 屏幕。</div>
+        </div>
+        <div class="fw-item">
+          <div class="fw-meta"><b>一拖二接收棒 · rx_dongle</b><span>插电脑的 ESP32-S3-Zero（TinyUSB 复合声卡 + 键鼠 + WebSerial）</span></div>
+          <a class="btn sec" id="dlRx" href="#" download><svg class="ic"><use href="#i-dl"/></svg>下载 .bin</a>
+        </div>
+        <div class="fw-item">
+          <div class="fw-meta"><b>无线迷你麦 · tx_minimic</b><span>Seeed XIAO ESP32S3 + INMP441（256 点 STFT 频域降噪 + 陷波）</span></div>
+          <a class="btn sec" id="dlMic" href="#" download><svg class="ic"><use href="#i-dl"/></svg>下载 .bin</a>
         </div>
       </div>
-    </section>
-
-    <!-- 4. 云端 OTA -->
-    <section class="view" id="v-ota">
-      <div class="card">
-        <div class="card-hd"><h3><svg class="ic ic-pri"><use href="#i-cloud"/></svg>云端在线 OTA 固件中心</h3><span class="muted mono" id="cloudVerSt">等待检查</span></div>
-        <div class="row" style="margin-bottom:10px">
-          <input type="text" id="otaUrl" style="flex:1" value="./version.json" placeholder="https://vibepad.imxbx.tech/version.json">
-          <button class="btn" onclick="checkCloudOta()">检查云端更新</button>
-        </div>
-        <div id="otaDetail" class="sub-box muted" style="margin-bottom:12px">同时托管宏键盘 (tx_macropad)、一拖二接收棒 (rx_dongle)、无线迷你麦 (tx_minimic) 最新云端固件。</div>
-        <div class="row" id="otaBtns" style="display:none">
-          <a class="btn ok" href="http://vibepad.local" target="_blank"><svg class="ic"><use href="#i-cloud"/></svg>打开宏键盘无线 OTA (vibepad.local)</a>
-          <a class="btn sec" id="dlPad" href="#" download><svg class="ic"><use href="#i-download"/></svg>宏键盘 .bin</a>
-          <a class="btn sec" id="dlRx" href="#" download><svg class="ic"><use href="#i-download"/></svg>接收棒 .bin</a>
-          <a class="btn sec" id="dlMic" href="#" download><svg class="ic"><use href="#i-download"/></svg>无线麦 .bin</a>
-        </div>
-      </div>
-    </section>
-  </main>
+    </div>
+  </section>
 </div>
 
-<nav class="m-tabbar">
-  <button class="m-tab active" data-v="home" onclick="go('home')"><svg class="ic ic-lg"><use href="#i-home"/></svg><span>概览</span></button>
-  <button class="m-tab" data-v="keys" onclick="go('keys')"><svg class="ic ic-lg"><use href="#i-kbd"/></svg><span>键位</span></button>
-  <button class="m-tab" data-v="knob" onclick="go('knob')"><svg class="ic ic-lg"><use href="#i-knob"/></svg><span>旋钮</span></button>
-  <button class="m-tab" data-v="ota" onclick="go('ota')"><svg class="ic ic-lg"><use href="#i-cloud"/></svg><span>OTA</span></button>
-</nav>
 <div class="toast" id="toast"></div>
 
 <script>
 const $=id=>document.getElementById(id);
-const TITLES={home:'概览状态',keys:'双系统键位',knob:'旋钮与亮度',ota:'云端 OTA'};
-const KEY_NAMES=['语音麦','Gemini','Claude','OpenAI','Cursor','Vibe 终端','Git 分支','Enter 发送','ACTION 左旋 180°','ACTION 右旋 180°'];
+const KEY_NAMES=['语音麦','Gemini','Claude','OpenAI','Cursor','终端','Git','Enter','左旋 180°','右旋 180°'];
 const KEY_OPTIONS=[
-  [0,'无 / WOL 唤醒'],[176,'Enter'],[32,'Space'],[179,'Tab'],[177,'Esc'],[178,'Backspace'],
+  [0,'无 / WOL 开机'],[176,'Enter'],[32,'Space'],[179,'Tab'],[177,'Esc'],[178,'Backspace'],
   [96,'`'],[45,'-'],[61,'='],
   ...[...'abcdefghijklmnopqrstuvwxyz'].map(c=>[c.charCodeAt(0),c.toUpperCase()]),
   ...[...'0123456789'].map(c=>[c.charCodeAt(0),c]),
@@ -320,27 +456,38 @@ const KEY_OPTIONS=[
   [200,'F7'],[201,'F8'],[202,'F9'],[203,'F10'],[204,'F11'],[205,'F12'],
   [240,'F13'],[241,'F14'],[242,'F15'],[243,'F16']
 ];
+const PRESETS=[
+  {n:'语音听写', w:[8,104], m:[8,32]},
+  {n:'AI 侧栏',  w:[1,108], m:[8,108]},
+  {n:'Agent',    w:[1,105], m:[8,105]},
+  {n:'命令面板', w:[3,112], m:[10,112]},
+  {n:'开关终端', w:[1,96],  m:[1,96]},
+  {n:'Git 面板', w:[3,103], m:[10,103]},
+  {n:'一键锁屏', w:[8,108], m:[9,113]},
+  {n:'截屏',     w:[10,115],m:[10,52]},
+  {n:'回车发送', w:[0,176], m:[0,176]},
+  {n:'WOL 开机', w:[0,0],   m:[0,0]}
+];
 let layers=[
   [[8,104],[5,103],[1,108],[1,105],[3,112],[1,96],[3,103],[0,176],[8,108],[0,0]],
   [[8,32],[12,103],[8,108],[8,105],[10,112],[1,96],[10,103],[0,176],[9,113],[0,0]]
 ];
 let curLayer=0,curSlot=0,recording=false,port=null,writer=null,reader=null;
 
-function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(window._t);window._t=setTimeout(()=>t.classList.remove('show'),2200);}
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(window._t);window._t=setTimeout(()=>t.classList.remove('show'),2000);}
 function toggleTheme(){const d=document.documentElement.classList.toggle('dark');localStorage.setItem('vp_dark',d?'1':'0');}
 if(localStorage.getItem('vp_dark')==='1') document.documentElement.classList.add('dark');
 
 function go(v){
   document.querySelectorAll('.view').forEach(el=>el.classList.toggle('active',el.id==='v-'+v));
-  document.querySelectorAll('.nav-item,.m-tab').forEach(el=>el.classList.toggle('active',el.dataset.v===v));
-  $('pageTitle').textContent=TITLES[v]||'VibePad';
+  document.querySelectorAll('.nav-tab').forEach(el=>el.classList.toggle('active',el.dataset.v===v));
 }
 
 const keySel=$('keySel');
 KEY_OPTIONS.forEach(([c,l])=>{const o=document.createElement('option');o.value=c;o.textContent=l;keySel.appendChild(o);});
 
 function fmtBind([mod,key],idx,layer){
-  if(mod===0&&key===0) return idx===9?'WOL 隔空开机':'未绑定';
+  if(mod===0&&key===0) return idx===9?'WOL 开机':'未绑定';
   const p=[];
   if(layer===1){if(mod&1)p.push('Ctrl');if(mod&2)p.push('Shift');if(mod&4)p.push('Opt');if(mod&8)p.push('Cmd');}
   else{if(mod&1)p.push('Ctrl');if(mod&2)p.push('Shift');if(mod&4)p.push('Alt');if(mod&8)p.push('Win');}
@@ -349,15 +496,21 @@ function fmtBind([mod,key],idx,layer){
   return p.join(' + ');
 }
 
+function renderPresets(){
+  $('presetBar').innerHTML=PRESETS.map((p,i)=>`<button type="button" class="preset" onclick="applyPreset(${i})">${p.n}</button>`).join('');
+}
+function applyPreset(i){
+  const pair=curLayer?PRESETS[i].m:PRESETS[i].w;
+  commitSlot(pair[0],pair[1],true);
+}
+
 function switchLayer(l){
   curLayer=l;
   $('tabWin').classList.toggle('active',l===0);
   $('tabMac').classList.toggle('active',l===1);
-  $('oledTop').innerHTML=(l?'MAC':'WIN')+' &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; [ACTION]';
-  $('lCtrl').textContent='Ctrl';
-  $('lShift').textContent='Shift';
-  $('lAlt').textContent=l?'Option':'Alt';
-  $('lWin').textContent=l?'Cmd':'Win';
+  $('oledOs').textContent=l?'MAC':'WIN';
+  $('mAlt').textContent=l?'Option':'Alt';
+  $('mWin').textContent=l?'Cmd':'Win';
   selectSlot(curSlot);
 }
 
@@ -365,29 +518,57 @@ function renderBoard(){
   const g=$('keyGrid'); g.innerHTML='';
   const slots=layers[curLayer];
   for(let i=0;i<8;i++){
-    const d=document.createElement('div');
-    d.className='keycap'+(i===0?' accent':'')+(curSlot===i?' active':'');
-    d.onclick=()=>selectSlot(i);
-    d.innerHTML=`<div class="k-id">KEY ${i+1}</div><div class="k-name">${KEY_NAMES[i]}</div><div class="k-bind">${fmtBind(slots[i],i,curLayer)}</div>`;
-    g.appendChild(d);
+    const b=document.createElement('button');
+    b.type='button';
+    b.className='slot-card keycap'+(i===0?' is-orange':'')+(curSlot===i?' active':'');
+    b.onclick=()=>selectSlot(i);
+    b.innerHTML=`<div class="slot-meta">KEY ${i+1}</div><div class="slot-title">${KEY_NAMES[i]}</div><div class="slot-bind">${fmtBind(slots[i],i,curLayer)}</div>`;
+    g.appendChild(b);
   }
   [8,9].forEach(i=>{$('slot-'+i).classList.toggle('active',curSlot===i);$('bind-'+i).textContent=fmtBind(slots[i],i,curLayer);});
 }
 
 function selectSlot(i){
   curSlot=i;
-  $('editTitle').textContent=`编辑 [${curLayer?'MAC':'WIN'}]：`+(i<8?`KEY ${i+1} · `:'')+KEY_NAMES[i];
+  if(recording) toggleRecord(false);
   const [mod,key]=layers[curLayer][i];
-  $('mCtrl').checked=!!(mod&1);$('mShift').checked=!!(mod&2);$('mAlt').checked=!!(mod&4);$('mWin').checked=!!(mod&8);
+  $('editTitle').textContent=(i<8?`KEY ${i+1} · `:'')+KEY_NAMES[i];
+  $('editLayerTag').textContent=curLayer?'MAC':'WIN';
+  $('oledPreview').textContent=KEY_NAMES[i].toUpperCase();
+  $('recDisplay').textContent=fmtBind([mod,key],i,curLayer);
+  $('mCtrl').classList.toggle('on',!!(mod&1));
+  $('mShift').classList.toggle('on',!!(mod&2));
+  $('mAlt').classList.toggle('on',!!(mod&4));
+  $('mWin').classList.toggle('on',!!(mod&8));
   keySel.value=key;
   renderBoard();
 }
 
-function toggleRecord(){
-  recording=!recording;
-  const b=$('recBtn');
-  b.className=recording?'btn ok':'btn sec';
-  b.textContent=recording?'请直接按下组合键... (Esc 取消)':'点击按键盘录制快捷键';
+function toggleMod(bit){
+  const [mod,key]=layers[curLayer][curSlot];
+  commitSlot(mod^bit,key,false);
+}
+function applyManual(forceSave){
+  const mod=layers[curLayer][curSlot][0];
+  const key=parseInt(keySel.value,10)||0;
+  commitSlot(mod,key,forceSave);
+}
+
+async function commitSlot(mod,key,notify){
+  layers[curLayer][curSlot]=[mod,key];
+  selectSlot(curSlot);
+  if(writer){
+    await sendLine(`SET ${curLayer} ${curSlot} ${mod} ${key}`);
+    toast(`已写入 ${curLayer?'MAC':'WIN'} · ${fmtBind([mod,key],curSlot,curLayer)}`);
+  }else if(notify){
+    toast('已暂存预览，连接接收棒后点击写入即可生效');
+  }
+}
+
+function toggleRecord(force){
+  recording=(typeof force==='boolean')?force:!recording;
+  $('recBox').classList.toggle('listening',recording);
+  $('recHint').textContent=recording?'请直接按下组合键（按 Esc 取消）':'点击此处，直接在键盘上按下目标快捷键（自动保存）';
 }
 
 window.addEventListener('keydown',e=>{
@@ -398,34 +579,34 @@ window.addEventListener('keydown',e=>{
   if(e.key==='Enter') code=176;
   else if(e.key===' ') code=32;
   else if(e.key==='Tab') code=179;
-  else if(e.key==='Escape'){toggleRecord();return;}
+  else if(e.key==='Escape'){toggleRecord(false);return;}
   else if(e.key==='Backspace') code=178;
   else if(/^F(\d+)$/.test(e.key)){const n=parseInt(e.key.slice(1),10);if(n>=1&&n<=12)code=193+n;else if(n>=13&&n<=16)code=227+n;}
   else if(e.key.length===1) code=e.key.toLowerCase().charCodeAt(0);
   if(!KEY_OPTIONS.some(x=>x[0]===code)) return;
-  $('mCtrl').checked=e.ctrlKey;$('mShift').checked=e.shiftKey;$('mAlt').checked=e.altKey;$('mWin').checked=e.metaKey;
-  keySel.value=code; toggleRecord(); toast('已录制快捷键，点「写入接收棒」生效');
+  const mod=(e.ctrlKey?1:0)|(e.shiftKey?2:0)|(e.altKey?4:0)|(e.metaKey?8:0);
+  toggleRecord(false);
+  commitSlot(mod,code,true);
 });
 
 async function sendLine(s){
-  if(!writer){toast('请先点击右上角「连接 USB」选择接收棒');return false;}
+  if(!writer) return false;
   await writer.write(new TextEncoder().encode(s+'\n'));
   return true;
 }
 
 async function connectSerial(){
-  if(!('serial' in navigator)) return toast('请使用最新版 Chrome 或 Edge 浏览器');
+  if(!('serial' in navigator)) return toast('请使用 Chrome 或 Edge 浏览器');
   try{
     port=await navigator.serial.requestPort();
     await port.open({baudRate:115200});
     writer=port.writable.getWriter();
     reader=port.readable.getReader();
-    $('connSt').textContent='已连接 VibePad';
-    $('sideConn').textContent='已连接接收棒';
-    $('connDot').classList.add('ok');
+    $('connBtn').classList.add('connected');
+    $('connTxt').textContent='已连接';
     readLoop();
     await sendLine('GET');
-    toast('接收棒已连接');
+    toast('接收棒已连接，已读取本机键位');
   }catch(e){}
 }
 
@@ -445,7 +626,7 @@ async function readLoop(){
           if(d.mac) layers[1]=d.mac;
           if(d.briMode!==undefined) $('briMode').value=d.briMode;
           if(d.scrStep!==undefined) $('scrStep').value=d.scrStep;
-          if(d.ver){$('fwVer').textContent=d.ver;$('sideVer').textContent=d.ver;}
+          if(d.ver) $('fwVer').textContent=d.ver;
           selectSlot(curSlot);
         }
       }
@@ -453,15 +634,14 @@ async function readLoop(){
   }
 }
 
-async function saveCurrentSlot(){
-  const mod=($('mCtrl').checked?1:0)|($('mShift').checked?2:0)|($('mAlt').checked?4:0)|($('mWin').checked?8:0);
-  const key=parseInt(keySel.value,10)||0;
-  layers[curLayer][curSlot]=[mod,key];
-  renderBoard();
-  if(await sendLine(`SET ${curLayer} ${curSlot} ${mod} ${key}`)) toast('已写入接收棒并断电记忆');
+async function saveKnobCfg(){
+  if(await sendLine(`CFG ${$('briMode').value} ${$('scrStep').value}`)) toast('旋钮设置已保存');
+  else toast('请先点击右上角「连接接收棒」');
 }
-async function saveKnobCfg(){ if(await sendLine(`CFG ${$('briMode').value} ${$('scrStep').value}`)) toast('旋钮设置已保存'); }
-async function resetDefaults(){ if(await sendLine('RESET')) toast('已恢复 WIN/MAC 默认键位'); }
+async function resetDefaults(){
+  if(await sendLine('RESET')) toast('已恢复出厂默认键位');
+  else toast('请先连接接收棒');
+}
 async function syncBriToOled(v){ await sendLine(`BRI ${v}`); }
 
 async function checkCloudOta(){
@@ -469,15 +649,16 @@ async function checkCloudOta(){
   $('cloudVerSt').textContent='检查中...';
   try{
     const d=await (await fetch(u+(u.includes('?')?'&':'?')+'t='+Date.now())).json();
-    $('cloudVerSt').textContent='云端最新：'+(d.version||'-');
-    $('otaDetail').innerHTML=`<b>最新版本：${d.version||'-'}</b> · 构建时间：${d.builtAt||'-'}<br>更新说明：${d.notes||''}`;
+    $('cloudVerSt').textContent='最新 '+(d.version||'-');
+    $('otaDetail').innerHTML=`云端版本 <b>${d.version||'-'}</b> · ${d.builtAt||''} · ${d.notes||''}`;
     if(d.macropadUrl||d.url) $('dlPad').href=d.macropadUrl||d.url;
     if(d.dongleUrl) $('dlRx').href=d.dongleUrl;
     if(d.micUrl) $('dlMic').href=d.micUrl;
-    $('otaBtns').style.display='flex';
+    $('otaList').style.display='grid';
   }catch(e){ $('cloudVerSt').textContent='检查失败'; }
 }
 
+renderPresets();
 switchLayer(0);
 if(location.protocol.startsWith('http')) checkCloudOta();
 </script>
