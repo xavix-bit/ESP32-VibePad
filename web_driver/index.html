@@ -414,7 +414,7 @@ input[type=range]{accent-color:var(--brand);width:210px;cursor:pointer}
 
     <div class="rail-foot">
       <button type="button" class="nav-item" onclick="toggleTheme()"><svg class="ic"><use href="#i-sun"/></svg>切换深浅色</button>
-      <div class="ver-foot" id="fwVer">Launcher V1.3.0</div>
+      <div class="ver-foot" id="fwVer">Launcher V1.3.1</div>
     </div>
   </aside>
 
@@ -448,8 +448,8 @@ input[type=range]{accent-color:var(--brand);width:210px;cursor:pointer}
 
         <div class="step-col">
           <div class="mock-modal">
-            <div class="mock-hd">选择串口设备并点击 Connect</div>
-            <div class="mock-row">VibePad 2.4G Hub - TinyUSB CDC</div>
+            <div class="mock-hd">选择 WebHID 设备并点击 Connect</div>
+            <div class="mock-row">VibePad 2.4G Hub</div>
             <div class="mock-foot">
               <span class="mock-btn">Cancel</span>
               <span class="mock-btn pri">Connect</span>
@@ -673,7 +673,7 @@ let layers=[
   [[8,104],[5,103],[1,108],[1,105],[3,112],[1,96],[3,103],[0,176],[8,108],[0,0]],
   [[8,32],[12,103],[8,108],[8,105],[10,112],[1,96],[10,103],[0,176],[9,113],[0,0]]
 ];
-let curLayer=0,curSlot=0,recording=false,port=null,writer=null,reader=null;
+let curLayer=0,curSlot=0,recording=false,hidDev=null,hidReportId=0,hidBuf='';
 
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(window._t);window._t=setTimeout(()=>t.classList.remove('show'),2400);}
 function toggleTheme(){
@@ -689,7 +689,7 @@ if(localStorage.getItem('vp_theme')==='light'){
 function go(v){
   document.querySelectorAll('.view').forEach(el=>el.classList.toggle('active',el.id==='v-'+v));
   document.querySelectorAll('.nav-item[data-v]').forEach(el=>el.classList.toggle('active',el.dataset.v===v));
-  $('demoExit').classList.toggle('show',!writer&&v!=='guide');
+  $('demoExit').classList.toggle('show',!hidDev&&v!=='guide');
 }
 function enterPreview(){go('keys');toast('已进入离线预览模式，连接接收棒后改动将实时写入');}
 function goDock(k){
@@ -760,7 +760,7 @@ function applyManual(forceSave){const mod=layers[curLayer][curSlot][0];const key
 async function commitSlot(mod,key,notify){
   layers[curLayer][curSlot]=[mod,key];
   selectSlot(curSlot);
-  if(writer){
+  if(hidDev){
     await sendLine(`SET ${curLayer} ${curSlot} ${mod} ${key}`);
     toast(`已写入 ${curLayer?'MAC':'WIN'} ${fmtBind([mod,key],curSlot,curLayer)}`);
   }else if(notify){
@@ -791,80 +791,84 @@ window.addEventListener('keydown',e=>{
 });
 
 async function sendLine(s){
-  if(!writer) return false;
-  await writer.write(new TextEncoder().encode(s+'\n'));
+  if(!hidDev||!hidDev.opened) return false;
+  const bytes=new TextEncoder().encode(s+'\n');
+  for(let off=0;off<bytes.length;off+=63){
+    const pkt=new Uint8Array(63);
+    pkt.set(bytes.subarray(off,off+63),0);
+    await hidDev.sendReport(hidReportId,pkt);
+  }
   return true;
 }
 function setConnUi(ok){
   const btn=$('connBtn');
   btn.classList.toggle('connected',ok);
   if(ok){
-    btn.innerHTML='<div class="conn-meta"><b>VibePad 2.4G Hub</b><span>已连接 点击断开</span></div><svg class="ic" style="color:var(--ok)"><use href="#i-usb"/></svg>';
+    btn.innerHTML='<div class="conn-meta"><b>VibePad 2.4G Hub</b><span>WebHID 已连接 点击断开</span></div><svg class="ic" style="color:var(--ok)"><use href="#i-usb"/></svg>';
   }else{
     btn.innerHTML='<svg class="ic"><use href="#i-usb"/></svg><span id="connTxt">连接设备</span>';
   }
   $('demoExit').classList.toggle('show',!ok&&!$('v-guide').classList.contains('active'));
 }
 async function disconnectSerial(silent){
-  try{if(reader){await reader.cancel();reader.releaseLock();}}catch(e){}
-  try{if(writer){writer.releaseLock();}}catch(e){}
-  try{if(port){await port.close();}}catch(e){}
-  reader=null;writer=null;port=null;
+  try{if(hidDev&&hidDev.opened) await hidDev.close();}catch(e){}
+  hidDev=null;hidBuf='';
   setConnUi(false);
   if(!silent) toast('已断开接收棒连接');
 }
-async function openPort(p,silent){
-  port=p;
-  if(!port.readable||!port.writable) await port.open({baudRate:115200});
-  try{await port.setSignals({dataTerminalReady:true,requestToSend:false});}catch(e){}
-  writer=port.writable.getWriter();
-  reader=port.readable.getReader();
+function onHidReport(ev){
+  const dv=ev.data;
+  if(!dv||dv.byteLength<2) return;
+  const n=Math.min(dv.getUint8(0),dv.byteLength-1);
+  if(n<=0) return;
+  const slice=new Uint8Array(dv.buffer,dv.byteOffset+1,n);
+  hidBuf+=new TextDecoder().decode(slice);
+  let nl;
+  while((nl=hidBuf.indexOf('\n'))>=0){
+    const line=hidBuf.slice(0,nl).trim();hidBuf=hidBuf.slice(nl+1);
+    if(line.startsWith('{')){
+      try{
+        const d=JSON.parse(line);
+        if(d.win) layers[0]=d.win;
+        if(d.mac) layers[1]=d.mac;
+        if(d.briMode!==undefined) $('briMode').value=d.briMode;
+        if(d.scrStep!==undefined) $('scrStep').value=d.scrStep;
+        if(d.ver) $('fwVer').textContent='Launcher '+d.ver.toUpperCase();
+        selectSlot(curSlot);
+      }catch(e){}
+    }
+  }
+}
+async function openHid(dev,silent){
+  hidDev=dev;
+  if(!hidDev.opened) await hidDev.open();
+  const col=hidDev.collections.find(c=>c.usagePage===0xFF00)||hidDev.collections[0];
+  hidReportId=(col&&col.outputReports&&col.outputReports[0])?col.outputReports[0].reportId:0;
+  hidDev.removeEventListener('inputreport',onHidReport);
+  hidDev.addEventListener('inputreport',onHidReport);
   setConnUi(true);
-  readLoop();
   await sendLine('GET');
   go('keys');
   if(!silent) toast('接收棒已连接，已读取本机键位');
 }
 async function connectSerial(){
-  if(!('serial' in navigator)) return toast('请使用 Chrome 或 Edge 浏览器');
-  if(writer) return disconnectSerial(false);
+  if(!('hid' in navigator)) return toast('请使用 Chrome 或 Edge 浏览器');
+  if(hidDev) return disconnectSerial(false);
   try{
-    const p=await navigator.serial.requestPort();
-    await openPort(p,false);
+    const devs=await navigator.hid.requestDevice({filters:[{vendorId:0x303A,usagePage:0xFF00}]});
+    if(!devs||!devs.length) return;
+    await openHid(devs[0],false);
   }catch(e){
-    if(e&&e.name==='NotFoundError') return;
     await disconnectSerial(true);
-    const msg=(e&&e.message)||String(e);
-    if(/open|busy|access|denied|failed/i.test(msg)) toast('串口被占用：请先关闭 Arduino 串口监视器或其他占用 COM 口的页面');
-    else toast('连接失败：'+msg);
+    toast('连接失败：'+((e&&e.message)||String(e)));
   }
 }
-async function readLoop(){
-  let buf='';const dec=new TextDecoder();
-  while(reader){
-    try{
-      const {value,done}=await reader.read();
-      if(done) break;
-      buf+=dec.decode(value);
-      let nl;
-      while((nl=buf.indexOf('\n'))>=0){
-        const line=buf.slice(0,nl).trim();buf=buf.slice(nl+1);
-        if(line.startsWith('{')){
-          const d=JSON.parse(line);
-          if(d.win) layers[0]=d.win;
-          if(d.mac) layers[1]=d.mac;
-          if(d.briMode!==undefined) $('briMode').value=d.briMode;
-          if(d.scrStep!==undefined) $('scrStep').value=d.scrStep;
-          if(d.ver) $('fwVer').textContent='Launcher '+d.ver.toUpperCase();
-          selectSlot(curSlot);
-        }
-      }
-    }catch(e){break;}
-  }
-}
-if('serial' in navigator){
-  navigator.serial.addEventListener('disconnect',()=>{if(port) disconnectSerial(true);toast('接收棒已拔出');});
-  navigator.serial.getPorts().then(ps=>{if(ps&&ps.length) openPort(ps[0],true).catch(()=>disconnectSerial(true));}).catch(()=>{});
+if('hid' in navigator){
+  navigator.hid.addEventListener('disconnect',e=>{if(hidDev&&e.device===hidDev){disconnectSerial(true);toast('接收棒已拔出');}});
+  navigator.hid.getDevices().then(ds=>{
+    const d=ds.find(x=>x.vendorId===0x303A&&x.collections.some(c=>c.usagePage===0xFF00));
+    if(d) openHid(d,true).catch(()=>disconnectSerial(true));
+  }).catch(()=>{});
 }
 
 async function saveKnobCfg(){

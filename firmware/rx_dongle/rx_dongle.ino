@@ -17,13 +17,13 @@
 #include <esp_now.h>
 #include <esp_wifi.h>
 #include "USB.h"
-#include "USBCDC.h"
+#include "USBHIDVendor.h"
 #include "USBAudioCard.h"
 #include "USBHIDKeyboard.h"
 #include "USBHIDConsumerControl.h"
 #include "USBHIDMouse.h"
 
-const char*    FW_VER          = "v1.3.0";
+const char*    FW_VER          = "v1.3.1";
 const uint8_t  WIFI_CH         = 6;
 const uint16_t PKT_MAGIC       = 0xA55A;
 const uint16_t PAD_MAGIC       = 0xB66B;
@@ -130,7 +130,7 @@ volatile uint8_t padQTail = 0;
 uint16_t lastPadSeq       = 0;
 uint32_t lastPadFlashMs   = 0;
 
-USBCDC                  USBSerial;
+USBHIDVendor            Vendor(63, true);
 USBAudioCard            uac(SAMPLE_RATE, UAC_BPS_16, UAC_SPK_NONE, UAC_MIC_MONO);
 USBHIDKeyboard          Keyboard;
 USBHIDConsumerControl   Consumer;
@@ -207,8 +207,8 @@ void processPadEvents() {
           Consumer.press(cw ? 0x006F : 0x0070);
           Consumer.release();
         } else {
-          // Windows 外接屏调光：直接通过 USBSerial 发 BRI+/BRI- 给 VibePadBright.exe (0 热键冲突 + 真实亮度回传 OLED)
-          USBSerial.println(cw ? "BRI+" : "BRI-");
+          // Windows 外接屏调光：直接通过 Vendor HID (0xFF00) 发 BRI+/BRI- 给 VibePadBright.exe (零热键/零串口冲突)
+          Vendor.println(cw ? "BRI+" : "BRI-");
         }
       }
     }
@@ -233,13 +233,13 @@ void sendConfigJson() {
   j += ",\"win\":";       appendLayerJson(j, 0);
   j += ",\"mac\":";       appendLayerJson(j, 1);
   j += "}";
-  USBSerial.println(j);
+  Vendor.println(j);
 }
 
 void processWebSerial() {
-  while (USBSerial.available()) {
-    char c = (char)USBSerial.read();
-    if (c == '\r') continue;
+  while (Vendor.available()) {
+    char c = (char)Vendor.read();
+    if (c == '\r' || c == '\0') continue;
     if (c == '\n') {
       serLine.trim();
       if (serLine == "GET") {
@@ -255,7 +255,7 @@ void processWebSerial() {
           slots[layer][idx].mod = (uint8_t)mod;
           slots[layer][idx].key = (uint8_t)key;
           saveConfig();
-          USBSerial.println("OK");
+          Vendor.println("OK");
         }
       } else if (serLine.startsWith("CFG ")) {
         int bm = 0, ss = 2;
@@ -263,13 +263,13 @@ void processWebSerial() {
           brightMode = (uint8_t)(bm ? 1 : 0);
           scrollStep = (uint8_t)constrain(ss, 1, 5);
           saveConfig();
-          USBSerial.println("OK");
+          Vendor.println("OK");
         }
       } else if (serLine.startsWith("BRI ")) {
         int pct = constrain(serLine.substring(4).toInt(), 0, 100);
         StatusPacket st = {STATUS_MAGIC, (uint8_t)pct, 255};
         esp_now_send(BROADCAST_MAC, (uint8_t *)&st, sizeof(st));
-        USBSerial.println("OK");
+        Vendor.println("OK");
       }
       serLine = "";
     } else if (serLine.length() < 96) {
@@ -305,7 +305,9 @@ void setup() {
   Keyboard.begin();
   Consumer.begin();
   Mouse.begin();
-  USBSerial.begin();
+  Vendor.begin();
+  USB.VID(0x303A);
+  USB.PID(0x8246);
   USB.productName("VibePad 2.4G Hub");
   USB.manufacturerName("VibePad DIY");
   USB.begin();
