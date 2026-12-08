@@ -47,6 +47,7 @@ jobs:
           mkdir -p dist build_pad build_rx build_mic
           if [ -n "$OTA_BASE_URL" ]; then
             printf '#pragma once\n#define DEFAULT_OTA_URL "%s/version.json"\n' "${OTA_BASE_URL%/}" > firmware/tx_macropad/ota_config.h
+            printf '#pragma once\n#define DEFAULT_OTA_URL "%s/version.json"\n' "${OTA_BASE_URL%/}" > firmware/tx_minimic/ota_config.h
           fi
 
           # 1) 宏键盘发射端 (ESP32-S3-Zero, 4MB, Hardware CDC)
