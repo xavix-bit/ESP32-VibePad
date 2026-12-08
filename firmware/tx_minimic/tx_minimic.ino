@@ -26,7 +26,7 @@
 #include <math.h>
 #include "ota_config.h"
 
-const char*    FW_VER          = "v1.3.2";
+const char*    FW_VER          = "v1.3.3";
 const uint8_t  WIFI_CH         = 6;
 const uint16_t PKT_MAGIC       = 0xA55A;
 const int      SAMPLES_PER_PKT = 120; // 7.5 ms @ 16kHz
@@ -300,9 +300,10 @@ void enterMicSetupMode() {
   bool ok = false;
   if (!wifiSsid.isEmpty()) {
     WiFi.mode(WIFI_STA);
-    WiFi.setTxPower(WIFI_POWER_11dBm);
+    WiFi.setTxPower(WIFI_POWER_15dBm);
     WiFi.begin(wifiSsid.c_str(), wifiPass.c_str());
-    for (int i = 0; i < 40 && WiFi.status() != WL_CONNECTED; i++) {
+    // 延长至 14 秒等待中文 SSID + 路由器 DHCP 分配完成，减少误掉回 AP 模式
+    for (int i = 0; i < 70 && WiFi.status() != WL_CONNECTED; i++) {
       digitalWrite(PIN_LED, (i & 1) ? HIGH : LOW);
       delay(200);
     }
@@ -312,7 +313,7 @@ void enterMicSetupMode() {
     MDNS.begin("vibemic");
   } else {
     WiFi.mode(WIFI_AP_STA);
-    WiFi.setTxPower(WIFI_POWER_11dBm);
+    WiFi.setTxPower(WIFI_POWER_15dBm);
     WiFi.softAP("VibePad-Mic-Setup");
   }
   digitalWrite(PIN_LED, LOW); // 后台模式常亮提示
@@ -540,13 +541,16 @@ checkCloud();
   });
 
   web.on("/api/save", HTTP_POST, []() {
-    if (web.hasArg("ssid"))  { wifiSsid = web.arg("ssid"); prefs.putString("ssid", wifiSsid); }
+    bool wifiChanged = web.hasArg("ssid");
+    if (wifiChanged)         { wifiSsid = web.arg("ssid"); prefs.putString("ssid", wifiSsid); }
     if (web.hasArg("pass"))  { wifiPass = web.arg("pass"); prefs.putString("pass", wifiPass); }
     if (web.hasArg("ota") && web.arg("ota").length() > 0) { otaUrl = web.arg("ota"); prefs.putString("ota", otaUrl); }
     if (web.hasArg("gain"))  { voiceGain = constrain(web.arg("gain").toFloat(), 1.0f, 4.0f); prefs.putFloat("gain", voiceGain); }
     if (web.hasArg("alpha")) { oversubAlpha = constrain(web.arg("alpha").toFloat(), 1.0f, 2.4f); prefs.putFloat("alpha", oversubAlpha); }
     if (web.hasArg("smin"))  { sleepMinutes = constrain(web.arg("smin").toInt(), 0, 60); prefs.putInt("smin", sleepMinutes); }
     bool reboot = web.hasArg("reboot") && web.arg("reboot") == "1";
+    // 配完 Wi-Fi 重启后自动留在后台连家里网，无需再手动三拨开关
+    if (reboot && wifiChanged) prefs.putUChar("bc", 3);
     web.send(200, "application/json", "{\"ok\":true}");
     if (reboot) { delay(400); ESP.restart(); }
   });
@@ -635,6 +639,11 @@ void setup() {
 void loop() {
   if (otaMode) {
     web.handleClient();
+    static bool mdnsStarted = false;
+    if (!mdnsStarted && WiFi.status() == WL_CONNECTED) {
+      mdnsStarted = true;
+      MDNS.begin("vibemic");
+    }
     delay(2);
     return;
   }
