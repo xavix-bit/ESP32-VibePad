@@ -26,7 +26,7 @@
 #include <math.h>
 #include "ota_config.h"
 
-const char*    FW_VER          = "v1.3.3";
+const char*    FW_VER          = "v1.3.4";
 const uint8_t  WIFI_CH         = 6;
 const uint16_t PKT_MAGIC       = 0xA55A;
 const int      SAMPLES_PER_PKT = 120; // 7.5 ms @ 16kHz
@@ -300,7 +300,7 @@ void enterMicSetupMode() {
   bool ok = false;
   if (!wifiSsid.isEmpty()) {
     WiFi.mode(WIFI_STA);
-    WiFi.setTxPower(WIFI_POWER_15dBm);
+    WiFi.setTxPower(WIFI_POWER_7dBm); // 适配 250mAh 小电池，防止大电流峰值拉低电压导致连网失败
     WiFi.begin(wifiSsid.c_str(), wifiPass.c_str());
     // 延长至 14 秒等待中文 SSID + 路由器 DHCP 分配完成，减少误掉回 AP 模式
     for (int i = 0; i < 70 && WiFi.status() != WL_CONNECTED; i++) {
@@ -313,7 +313,7 @@ void enterMicSetupMode() {
     MDNS.begin("vibemic");
   } else {
     WiFi.mode(WIFI_AP_STA);
-    WiFi.setTxPower(WIFI_POWER_15dBm);
+    WiFi.setTxPower(WIFI_POWER_7dBm);
     WiFi.softAP("VibePad-Mic-Setup");
   }
   digitalWrite(PIN_LED, LOW); // 后台模式常亮提示
