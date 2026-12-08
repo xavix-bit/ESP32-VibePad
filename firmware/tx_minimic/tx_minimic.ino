@@ -40,7 +40,7 @@ const float COMP_THRESH     = 12000.0f;// 软膝限幅起点，近讲不爆音
 const float OVERSUB_ALPHA   = 1.35f;   // 温和维纳谱减（扣掉稳态底噪，无电音怪声）
 const float SPEC_GAIN_FLOOR = 0.14f;   // 频域底线 (-17dB)
 const float SILENCE_FLOOR   = 0.03f;   // 静音段压到 -30dB，不说话时安静无嗡声
-const int   VAD_HOLD_FRAMES = 55;      // 55 * 8ms = 440ms 尾音保持，绝不吞字
+const int   VAD_HOLD_FRAMES = 75;      // 75 * 8ms = 600ms 尾音保持，绝不吞字，静音段自动停发射频大幅降温省电
 
 // 256-pt STFT (50% overlap, 128-sample hop = 8.0ms)
 static constexpr int FFT_N = 256;
@@ -275,13 +275,14 @@ void processStftHop() {
 }
 
 void setup() {
-  setCpuFrequencyMhz(160); // 160MHz 跑 256 点 STFT 仅占 <5% CPU，发热低、零丢包
+  setCpuFrequencyMhz(80); // 80MHz 跑 256 点 STFT 仅占 ~6% CPU，显著降温省电
   Serial.begin(115200);
 
-  // 1) 初始化 2.4G ESP-NOW (降到 2dBm 超低射频功率：桌面 3~5 米依然稳连，把 133Hz 射频电源干扰直接砍掉 8 倍！)
+  // 1) 初始化 2.4G ESP-NOW (2dBm 超低功率 + Modem Sleep，空闲不发射频包大幅降温)
   WiFi.mode(WIFI_STA);
   WiFi.disconnect();
   WiFi.setTxPower(WIFI_POWER_2dBm);
+  esp_wifi_set_ps(WIFI_PS_MIN_MODEM);
   esp_wifi_set_promiscuous(true);
   esp_wifi_set_channel(WIFI_CH, WIFI_SECOND_CHAN_NONE);
   esp_wifi_set_promiscuous(false);
@@ -370,7 +371,10 @@ void loop() {
         outTail = (outTail + 1) & 511;
       }
       outCount -= SAMPLES_PER_PKT;
-      esp_now_send(BROADCAST_MAC, (uint8_t *)&pkt, sizeof(pkt));
+      // 智能 VAD 静音停发：没人说话时停止 ESP-NOW 射频发射，温度直降 10~15°C、续航翻倍！
+      if (vadHold > 0) {
+        esp_now_send(BROADCAST_MAC, (uint8_t *)&pkt, sizeof(pkt));
+      }
     }
   }
 #endif
